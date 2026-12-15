@@ -1,0 +1,85 @@
+{
+  "project_title": "Season's Beatings",
+  "genre_and_subgenre": "2.5D Volumetric Online Multiplayer Platform Fighter (Modernized N64 Smash Bros. Holiday Brawler)",
+  "palette_hex": [
+    "#1E293B",
+    "#64748B",
+    "#E11D48",
+    "#F59E0B",
+    "#10B981"
+  ],
+  "palette_60_30_10": [
+    "#1E293B",
+    "#475569",
+    "#E11D48",
+    "#F59E0B"
+  ],
+  "benchmark_games": [
+    {
+      "title": "Super Smash Bros. (N64)",
+      "why_it_sells_and_hooks": "Explosive percentage-based knockback tension, high hitstun multiplier (0.533) enabling exhilarating freestyle combo strings, instant 2-button + direction accessibility, and charismatic toybox fighters colliding on iconic stages.",
+      "visual_and_shader_style": "Vibrant toybox figurines brought to life on storybook tabletop arenas with bold primary silhouettes and punchy radial impact stars.",
+      "core_mechanics": "Directional tilts, smash attacks, aerials, 4 directional specials, double jump + Up-B recovery, percentage knockback launch into 4-sided blast zones, shield, grab/throw, and crouch cancel.",
+      "physics_and_feel_particulars": "Classic knockback formula scaling with victim percent, attack damage, fighter weight, BKB, and KBG; 0.533 hitstun multiplier; damage-scaled hitlag freeze frames with SDI wiggle escape.",
+      "source_urls": [
+        "https://www.ssbwiki.com/Knockback",
+        "https://www.ssbwiki.com/Hitstun",
+        "https://www.ssbwiki.com/Hitlag"
+      ]
+    },
+    {
+      "title": "Super Smash Bros. Ultimate",
+      "why_it_sells_and_hooks": "Best-selling fighting game in history driven by ultra-crisp 60 FPS input responsiveness, unmistakable critical-hit kill zoom and hitstop juice, dynamic multi-fighter framing camera, and universal cross-IP cohesion.",
+      "visual_and_shader_style": "Stylized Tactile PBR (velvet, brushed brass, fur, stone, weathered wood) with rim/kicker character isolation lights, softer depth-fogged vistas, and bold non-clipping weapon trails.",
+      "core_mechanics": "3-frame universal jumpsquat, short-hop vs full-hop, fast-fall spark, input buffer, directional air dodge, ledge trump/invincibility, perfect shield parry, and dramatic final-blow zoom freeze.",
+      "physics_and_feel_particulars": "High-gravity fast-fall terminal velocities, distinct per-fighter weight classes (lightweight acrobat to heavyweight bruiser), 40-95ms hitstop scaling with launch velocity, modern angle-bending DI.",
+      "source_urls": [
+        "https://www.smashbros.com/",
+        "https://ultimateframedata.com/",
+        "https://www.ssbwiki.com/Gravity"
+      ]
+    },
+    {
+      "title": "Rivals of Aether II",
+      "why_it_sells_and_hooks": "Modern competitive 3D platform fighter praised for snappy zero-sluggishness movement, expressive animated 3D characters, elemental setplay identity, and rock-solid rollback online netcode.",
+      "visual_and_shader_style": "Vibrant Stylized 3D PBR combining readable cartoon proportions with physically grounded materials, clean edge silhouettes, and high-contrast color-coded elemental VFX.",
+      "core_mechanics": "Distinct character archetypes (heavy bruiser, rushdown acrobat, setplay zoner, aerial marksman), whiff-punishable recovery windows, parry counterplay, and deterministic 60 Hz rollback PvP.",
+      "physics_and_feel_particulars": "High air acceleration for crisp aerial drift, deterministic 60 Hz fixed-timestep physics loop supporting multi-frame GGPO rollback over unreliable low-latency WebRTC DataChannels.",
+      "source_urls": [
+        "https://rivalsofaether.com/",
+        "https://web.dev/articles/webrtc-datachannels",
+        "https://www.gdcvault.com/"
+      ]
+    }
+  ],
+  "replication_blueprint": {
+    "camera_rig_and_fov": "Dynamic multi-fighter 2.5D framing camera: constrained 38-42 deg vertical FOV, spring-damped X/Y midpoint tracking of all active fighters with central dead-zone, dynamic Z-distance 11.5m-22.0m clamped so fighters always hold 13%-22% viewport height, edge-of-screen offscreen radar pips, and brief dramatic zoom-punch on lethal sweetspot impacts.",
+    "artistic_styling_and_palette": "Stylized Tactile PBR ('Modern Nintendo First-Party meets Pixar Toybox'): 60% desaturated atmospheric mid-dark stage decks (snow-dusted dark timber, mossy basalt, weathered marble) for effortless contrast; 30% rich depth-fogged holiday dioramas with warm lantern/aurora/sunset bounce lights; 10% vivid rim-lit 360-volumetric holiday fighters with custom velvet/fur/brass/feather PBR stacks and daytime-safe NormalBlending-core saturated slash arcs & bespoke 3D projectiles.",
+    "core_mechanics_and_frame_rules": "Unified modern Smash moveset: Jab (4f startup / 3f active / 10f recovery), Forward/Up/Down Tilts (6-8f), Charged Heavy Smashes (12f startup + up to 45f charge / 4f active / 20f recovery), 4 Aerials (Fair/Bair/Uair/Dair meteor spike), 4 Signature Holiday Specials (Neutral/Side/Up-Recovery/Down), Shield + 5f Perfect Parry, Directional Air Dodge, Grab/Throw, Ledge Grab & Getup, 3f Jumpsquat (Short Hop vs Full Hop), 7f Input Buffer (120ms), and 100ms Coyote Time.",
+    "physics_parameters": {
+      "fixed_timestep_hz": 60,
+      "gravity_mps2": -27.5,
+      "fall_gravity_mult": 1.52,
+      "fast_fall_speed_mps": -18.5,
+      "jumpsquat_frames": 3,
+      "short_hop_vel_mps": 9.8,
+      "full_hop_vel_mps": 13.8,
+      "double_jump_vel_mps": 12.6,
+      "coyote_ms": 100,
+      "jump_buffer_ms": 120,
+      "hitstun_multiplier": 0.49,
+      "di_max_angle_deg": 18.0,
+      "hitstop_ms_range": [
+        42,
+        96
+      ],
+      "weight_classes": {
+        "santa_heavy": 122,
+        "leprechaun_mid": 94,
+        "easter_bunny_light_fast": 86,
+        "cupid_feather_aerial": 78
+      }
+    },
+    "engine_replication_strategy": "Three.js WebGPU/WebGL2 via aaa_render_kernel.mjs (ACESFilmic, PMREM sky IBL, CSM + indirect bounce, SAO, NaNSanitizer pre-bloom), rigged 360-volumetric Draco .glb holiday fighters (Z/X>=0.65, packed _albedo/_normal/_orm, baked NLA clips via AAAAnimationController + IK), 4-phase daytime-safe AAAVFXPool + bespoke 3D projectiles, AAAProceduralAudioStudio with spatial hit foley & adaptive holiday-rock stems, and a 100% deterministic 60 Hz state-snapshot simulation engineered for GGPO rollback netcode over WebRTC DataChannels (ordered:false, maxRetransmits:0) with Room-Code WebSocket signaling & automatic relay fallback."
+  }
+}

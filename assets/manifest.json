@@ -1,0 +1,178 @@
+{
+  "max_total_mb": 10.0,
+  "coord_convention": {
+    "unit": "meters",
+    "up": "+Y_gltf_+Z_blender",
+    "forward": "-Z",
+    "pivot": "bottom_center"
+  },
+  "glb_assets": [
+    {
+      "id": "fighter_santa",
+      "category": "character",
+      "path": "assets/models/fighter_santa.glb",
+      "dimensions_m": { "width": 1.32, "height": 1.88, "depth": 0.94 },
+      "tolerance_pct": 14.0,
+      "min_depth_to_width_ratio": 0.64,
+      "require_skin": true,
+      "min_animations": 12,
+      "max_triangles": 16000,
+      "draco": true
+    },
+    {
+      "id": "fighter_bunny",
+      "category": "character",
+      "path": "assets/models/fighter_bunny.glb",
+      "dimensions_m": { "width": 1.06, "height": 1.84, "depth": 0.78 },
+      "tolerance_pct": 14.0,
+      "min_depth_to_width_ratio": 0.64,
+      "require_skin": true,
+      "min_animations": 12,
+      "max_triangles": 16000,
+      "draco": true
+    },
+    {
+      "id": "fighter_leprechaun",
+      "category": "character",
+      "path": "assets/models/fighter_leprechaun.glb",
+      "dimensions_m": { "width": 1.12, "height": 1.62, "depth": 0.82 },
+      "tolerance_pct": 14.0,
+      "min_depth_to_width_ratio": 0.64,
+      "require_skin": true,
+      "min_animations": 12,
+      "max_triangles": 16000,
+      "draco": true
+    },
+    {
+      "id": "fighter_cupid",
+      "category": "character",
+      "path": "assets/models/fighter_cupid.glb",
+      "dimensions_m": { "width": 1.24, "height": 1.78, "depth": 0.88 },
+      "tolerance_pct": 14.0,
+      "min_depth_to_width_ratio": 0.64,
+      "require_skin": true,
+      "min_animations": 12,
+      "max_triangles": 16000,
+      "draco": true
+    },
+    {
+      "id": "proj_present_bomb",
+      "category": "projectile",
+      "static_prop": true,
+      "path": "assets/models/proj_present_bomb.glb",
+      "dimensions_m": { "width": 0.54, "height": 0.58, "depth": 0.54 },
+      "tolerance_pct": 15.0,
+      "max_triangles": 4000,
+      "draco": true
+    },
+    {
+      "id": "proj_easter_egg",
+      "category": "projectile",
+      "static_prop": true,
+      "path": "assets/models/proj_easter_egg.glb",
+      "dimensions_m": { "width": 0.36, "height": 0.48, "depth": 0.36 },
+      "tolerance_pct": 15.0,
+      "max_triangles": 3000,
+      "draco": true
+    },
+    {
+      "id": "proj_gold_coin",
+      "category": "projectile",
+      "static_prop": true,
+      "path": "assets/models/proj_gold_coin.glb",
+      "dimensions_m": { "width": 0.42, "height": 0.42, "depth": 0.10 },
+      "tolerance_pct": 20.0,
+      "max_triangles": 2500,
+      "draco": true
+    },
+    {
+      "id": "proj_pot_anvil",
+      "category": "projectile",
+      "static_prop": true,
+      "path": "assets/models/proj_pot_anvil.glb",
+      "dimensions_m": { "width": 0.68, "height": 0.64, "depth": 0.68 },
+      "tolerance_pct": 15.0,
+      "max_triangles": 4500,
+      "draco": true
+    },
+    {
+      "id": "proj_heart_arrow",
+      "category": "projectile",
+      "static_prop": true,
+      "path": "assets/models/proj_heart_arrow.glb",
+      "dimensions_m": { "width": 0.28, "height": 0.24, "depth": 1.05 },
+      "tolerance_pct": 18.0,
+      "max_triangles": 3000,
+      "draco": true
+    }
+  ],
+  "visual_references": [
+    {
+      "id": "overall_gameplay",
+      "category": "overall",
+      "lookdev_camera_preset": "overall_gameplay",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/01_overall_gameplay_snapshot.png",
+      "reference": "assets/references/01_overall_gameplay_snapshot.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_overall_gameplay.png",
+      "chrome_capture": ".agents/qa_captures/chrome_overall_gameplay.png",
+      "allow_dark_mood": false
+    },
+    {
+      "id": "environment_vista",
+      "category": "environment",
+      "lookdev_camera_preset": "environment_vista",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/02_environment_world_vista.png",
+      "reference": "assets/references/02_environment_world_vista.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_environment_vista.png",
+      "chrome_capture": ".agents/qa_captures/chrome_environment_vista.png",
+      "allow_dark_mood": false
+    },
+    {
+      "id": "environment_detail",
+      "category": "environment",
+      "lookdev_camera_preset": "environment_detail",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/03_environment_arena_detail.png",
+      "reference": "assets/references/03_environment_arena_detail.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_environment_detail.png",
+      "chrome_capture": ".agents/qa_captures/chrome_environment_detail.png",
+      "allow_dark_mood": false
+    },
+    {
+      "id": "character_hero",
+      "category": "character",
+      "lookdev_camera_preset": "character_hero",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/04_character_hero_design.png",
+      "reference": "assets/references/04_character_hero_design.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_character_hero.png",
+      "chrome_capture": ".agents/qa_captures/chrome_character_hero.png",
+      "allow_dark_mood": false
+    },
+    {
+      "id": "character_action_roster",
+      "category": "character",
+      "lookdev_camera_preset": "character_action_roster",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/05_character_roster_or_action.png",
+      "reference": "assets/references/05_character_roster_or_action.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_mid_combat_bright.png",
+      "chrome_capture": ".agents/qa_captures/chrome_mid_combat_bright.png",
+      "allow_dark_mood": false
+    }
+  ],
+  "palette_60_30_10": [
+    "#1E293B",
+    "#475569",
+    "#E11D48",
+    "#F59E0B"
+  ],
+  "palette_hex": [
+    "#1E293B",
+    "#475569",
+    "#E11D48",
+    "#F59E0B"
+  ]
+}

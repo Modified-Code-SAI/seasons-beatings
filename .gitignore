@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+node_modules/
+*.blend
+*.blend1
+.agents/qa_captures/
+.agents/bot_report.json
+.agents/tmp/
+__pycache__/
+*.pyc

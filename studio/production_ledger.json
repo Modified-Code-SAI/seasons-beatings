@@ -1,0 +1,118 @@
+{
+  "schema_version": "7.1",
+  "approved_at_utc": "2026-12-15T22:47:40Z",
+  "genre_and_subgenre": "2.5D Volumetric Online Multiplayer Platform Fighter (Modernized N64 Smash Bros. Holiday Brawler)",
+  "benchmark_titles": [
+    "Super Smash Bros. (N64)",
+    "Super Smash Bros. Ultimate",
+    "Rivals of Aether II"
+  ],
+  "locked_palette_60_30_10": [
+    "#1E293B",
+    "#475569",
+    "#E11D48",
+    "#F59E0B"
+  ],
+  "locked_camera_rig_and_fov": "Dynamic multi-fighter 2.5D framing camera: constrained 38-42 deg vertical FOV, spring-damped X/Y midpoint tracking of all active fighters with central dead-zone, dynamic Z-distance 11.5m-22.0m clamped so fighters always hold 13%-22% viewport height, edge-of-screen offscreen radar pips, and brief dramatic zoom-punch on lethal sweetspot impacts.",
+  "locked_artistic_styling": "Stylized Tactile PBR ('Modern Nintendo First-Party meets Pixar Toybox'): 60% desaturated atmospheric mid-dark stage decks (snow-dusted dark timber, mossy basalt, weathered marble) for effortless contrast; 30% rich depth-fogged holiday dioramas with warm lantern/aurora/sunset bounce lights; 10% vivid rim-lit 360-volumetric holiday fighters with custom velvet/fur/brass/feather PBR stacks and daytime-safe NormalBlending-core saturated slash arcs & bespoke 3D projectiles.",
+  "locked_mechanics_and_frame_rules": "Unified modern Smash moveset: Jab (4f startup / 3f active / 10f recovery), Forward/Up/Down Tilts (6-8f), Charged Heavy Smashes (12f startup + up to 45f charge / 4f active / 20f recovery), 4 Aerials (Fair/Bair/Uair/Dair meteor spike), 4 Signature Holiday Specials (Neutral/Side/Up-Recovery/Down), Shield + 5f Perfect Parry, Directional Air Dodge, Grab/Throw, Ledge Grab & Getup, 3f Jumpsquat (Short Hop vs Full Hop), 7f Input Buffer (120ms), and 100ms Coyote Time.",
+  "locked_physics_parameters": {
+    "fixed_timestep_hz": 60,
+    "gravity_mps2": -27.5,
+    "fall_gravity_mult": 1.52,
+    "fast_fall_speed_mps": -18.5,
+    "jumpsquat_frames": 3,
+    "short_hop_vel_mps": 9.8,
+    "full_hop_vel_mps": 13.8,
+    "double_jump_vel_mps": 12.6,
+    "coyote_ms": 100,
+    "jump_buffer_ms": 120,
+    "hitstun_multiplier": 0.49,
+    "di_max_angle_deg": 18.0,
+    "hitstop_ms_range": [
+      42,
+      96
+    ],
+    "weight_classes": {
+      "santa_heavy": 122,
+      "leprechaun_mid": 94,
+      "easter_bunny_light_fast": 86,
+      "cupid_feather_aerial": 78
+    }
+  },
+  "engine_replication_strategy": "Three.js WebGPU/WebGL2 via aaa_render_kernel.mjs (ACESFilmic, PMREM sky IBL, CSM + indirect bounce, SAO, NaNSanitizer pre-bloom), rigged 360-volumetric Draco .glb holiday fighters (Z/X>=0.65, packed _albedo/_normal/_orm, baked NLA clips via AAAAnimationController + IK), 4-phase daytime-safe AAAVFXPool + bespoke 3D projectiles, AAAProceduralAudioStudio with spatial hit foley & adaptive holiday-rock stems, and a 100% deterministic 60 Hz state-snapshot simulation engineered for GGPO rollback netcode over WebRTC DataChannels (ordered:false, maxRetransmits:0) with Room-Code WebSocket signaling & automatic relay fallback.",
+  "user_visual_approval_notes": "User approved all 5 Stylized Tactile PBR concept plates; Blender 5.2.4 LTS at C:/GameDev/apps/blender/blender.exe; GitHub Pages zero-config WebRTC rollback share-a-link multiplayer via PeerJS + optional deployable WebSocket signaling/relay server.",
+  "approved_reference_plates": [
+    {
+      "id": "overall_gameplay",
+      "category": "overall",
+      "lookdev_camera_preset": "overall_gameplay",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/01_overall_gameplay_snapshot.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_overall_gameplay.png"
+    },
+    {
+      "id": "environment_vista",
+      "category": "environment",
+      "lookdev_camera_preset": "environment_vista",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/02_environment_world_vista.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_environment_vista.png"
+    },
+    {
+      "id": "environment_detail",
+      "category": "environment",
+      "lookdev_camera_preset": "environment_detail",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/03_environment_arena_detail.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_environment_detail.png"
+    },
+    {
+      "id": "character_hero",
+      "category": "character",
+      "lookdev_camera_preset": "character_hero",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/04_character_hero_design.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_character_hero.png"
+    },
+    {
+      "id": "character_action_roster",
+      "category": "character",
+      "lookdev_camera_preset": "character_action_roster",
+      "source": "nano_banana_3",
+      "reference_path": "assets/references/05_character_roster_or_action.png",
+      "chrome_capture_path": ".agents/qa_captures/chrome_mid_combat_bright.png"
+    }
+  ],
+  "department_checkpoints": {
+    "preproduction_greenlight": {
+      "status": "completed",
+      "summary": "Genre/physics dossier + 5-plate visual targets approved by user."
+    },
+    "assets_blender_forge": {
+      "status": "completed",
+      "updated_at_utc": "2026-12-15T23:09:57Z",
+      "summary": "Forged 4 volumetric rigged holiday fighters (Z/X 0.71-0.74, 14 baked NLA clips each, packed PBR stacks) + 5 bespoke 3D projectiles (7.86 MB / 10 MB Draco budget, validator PASS)."
+    },
+    "world_and_rendering": {
+      "status": "completed",
+      "updated_at_utc": "2026-12-15T23:05:41Z",
+      "summary": "Built 4 holiday arenas (North Pole, Emerald Cliffs with planar puddles, Cottontail Orchard, Valentine Sanctuary), 5 holiday lighting moods, and dynamic 2.5D Smash framing camera with all 5 LookDev presets."
+    },
+    "gameplay_physics_vfx_audio": {
+      "status": "completed",
+      "updated_at_utc": "2026-12-15T23:05:58Z",
+      "summary": "Built deterministic 60 Hz Smash 64 sim, GGPO rollback netcode (PeerJS WebRTC + WebSocket relay server), 4-phase daytime-safe VFX, spatial holiday audio, and 11/11 passing Node tests."
+    },
+    "pass2_100bot_playtest": {
+      "status": "completed",
+      "updated_at_utc": "2026-12-15T23:11:27Z",
+      "summary": "100 Chrome bot episodes passed (0 errors, 0 NaNs, 0 stalls, p95 <= 18ms, 12 distinct clips, whiff VFX, hits, and audio verified)."
+    },
+    "pass3_chrome_director_signoff": {
+      "status": "completed",
+      "updated_at_utc": "2026-12-15T23:43:55Z",
+      "summary": "All 7 AAA Pillars PASS (8.8-9.1/10) across SwiftShader & RTX 4090 Chrome, 0 console/404 errors, 5/5 reference parity (meanSimilarity=0.694), mobile 390x844 & online WebRTC rooms verified."
+    }
+  }
+}

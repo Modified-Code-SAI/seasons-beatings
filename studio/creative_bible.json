@@ -1,0 +1,100 @@
+{
+  "title": "Season's Beatings",
+  "tagline": "Modernized N64 Smash Bros. Holiday Brawler — Online Rollback PvP",
+  "art_direction": {
+    "style": "Stylized Tactile PBR (Modern Nintendo First-Party x Pixar Toybox x Rivals of Aether II)",
+    "palette_60_30_10": ["#1E293B", "#475569", "#E11D48", "#F59E0B"],
+    "accent_roster_hex": {
+      "santa": "#E11D48",
+      "bunny": "#38BDF8",
+      "leprechaun": "#10B981",
+      "cupid": "#F472B6"
+    },
+    "lighting_rules": "ACESFilmic tone mapping, PMREM HDR sky IBL, directional PCFSoft key light + opposite-azimuth indirect bounce + character kicker rim light, bloom threshold 1.15 with pre-bloom NaNSanitizer.",
+    "vfx_rules": "4-phase combat VFX on every move (charge_flash on startup, daytime-safe NormalBlending-core crescent/ribbon trail even on whiff, hitspark + directional shockwave + damage-scaled hitstop on connect, star KO blast-zone explosion)."
+  },
+  "roster": [
+    {
+      "id": "santa",
+      "name": "St. Nick",
+      "subtitle": "North Pole Bruiser",
+      "archetype": "Heavyweight Powerhouse",
+      "weight": 122,
+      "weapon": "Peppermint Candy-Cane Warhammer",
+      "projectile": "present_bomb",
+      "glb": "./assets/models/fighter_santa.glb"
+    },
+    {
+      "id": "bunny",
+      "name": "Hopper",
+      "subtitle": "Springtime Acrobat",
+      "archetype": "High-Speed Rushdown",
+      "weight": 86,
+      "weapon": "Brass Spring Greaves & Egg Bandolier",
+      "projectile": "easter_egg",
+      "glb": "./assets/models/fighter_bunny.glb"
+    },
+    {
+      "id": "leprechaun",
+      "name": "Finnegan",
+      "subtitle": "Emerald Trickster",
+      "archetype": "Setplay Zoner",
+      "weight": 94,
+      "weapon": "Shillelagh & Pot-o'-Gold Flail",
+      "projectile": "gold_coin",
+      "glb": "./assets/models/fighter_leprechaun.glb"
+    },
+    {
+      "id": "cupid",
+      "name": "Eros",
+      "subtitle": "Celestial Marksman",
+      "archetype": "Aerial Precision",
+      "weight": 78,
+      "weapon": "Heartstring Recurve Bow & Articulated Wings",
+      "projectile": "heart_arrow",
+      "glb": "./assets/models/fighter_cupid.glb"
+    }
+  ],
+  "arenas": [
+    {
+      "id": "north_pole",
+      "name": "North Pole Rooftop Workshop",
+      "owner": "santa",
+      "layout": "Battlefield Tri-Platform (Main Snow-Slate Roof + 3 Hovering Sleigh Platforms)",
+      "mood": "aurora_twilight",
+      "hazard": "Passing Sleigh Express Flyby"
+    },
+    {
+      "id": "emerald_cliffs",
+      "name": "Emerald Pot-o'-Gold Cliffs",
+      "owner": "leprechaun",
+      "layout": "Competitive Twin-Platform (Hex Basalt Causeway + 2 Bronze-Trimmed Stone Platforms + Puddles)",
+      "mood": "golden_hour",
+      "hazard": "Rainbow Bridge Speed Current"
+    },
+    {
+      "id": "cottontail_orchard",
+      "name": "Cottontail Floating Orchard",
+      "owner": "bunny",
+      "layout": "Bouncy Spring Tri-Platform (Sunlit Meadow Terrace + High Egg Arch + Bouncy Clover Pads)",
+      "mood": "high_fantasy_day",
+      "hazard": "Giant Bouncy Painted Egg Pop"
+    },
+    {
+      "id": "valentine_sanctuary",
+      "name": "Valentine Cloud Sanctuary",
+      "owner": "cupid",
+      "layout": "Vertical Sky Temple (Rose-Quartz Marble Deck + Tiered Winged Archways + Side Updrafts)",
+      "mood": "rose_sunset",
+      "hazard": "Rose-Petal Thermal Updraft"
+    }
+  ],
+  "multiplayer": {
+    "simulation_hz": 60,
+    "max_rollback_frames": 7,
+    "default_input_delay_frames": 1,
+    "transport_primary": "WebRTC DataChannel (ordered:false, maxRetransmits:0) via PeerJS zero-config room codes for instant GitHub Pages share-a-link PvP",
+    "transport_optional": "Deployable WebSocket signaling + fallback relay server in server/signaling-server.mjs (?signal=wss://...)",
+    "max_players": 4
+  }
+}
