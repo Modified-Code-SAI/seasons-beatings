@@ -698,6 +698,35 @@ export class CombatVFXDirector {
           break;
         }
 
+        // Massive Holiday Ultimate Unleash Burst!
+        case 'ultimate_start': {
+          this.hitImpactCount += 1;
+          this.pool.spawnBurst(pos, {
+            hex: '#FACC15',
+            hdrBoost: 3.4,
+            count: 54,
+            speed: 11.5,
+            spread: 1.25,
+            upBias: 1.8,
+            lifeSec: 0.68,
+            gravity: -6.0,
+          });
+          this.pool.spawnBurst(pos, {
+            hex,
+            hdrBoost: 2.8,
+            count: 38,
+            speed: 9.2,
+            spread: 1.15,
+            upBias: 1.4,
+            lifeSec: 0.58,
+            gravity: -5.0,
+          });
+          this.pool.spawnShockwaveRing(pos, { hex: '#FACC15', maxRadius: 6.2, durationSec: 0.44 });
+          this.pool.spawnShockwaveRing(pos, { hex, maxRadius: 4.4, durationSec: 0.34 });
+          this._spawnImpactStar(pos, { hex: '#FACC15', maxScale: 2.4, durationSec: 0.30, spin: 8.5 });
+          break;
+        }
+
         // Massive Multi-Ring Star KO Blast-Zone Fireworks!
         case 'ko': {
           const clampedPos = {

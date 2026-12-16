@@ -17,6 +17,7 @@ const P1_KEYS = {
   shield: ['KeyL', 'ShiftLeft', 'KeyC'],
   grab: ['KeyU', 'KeyV'],
   smash: ['KeyI', 'KeyQ'],
+  ultimate: ['KeyR', 'KeyE'],
   taunt: ['Digit1'],
 };
 
@@ -31,6 +32,7 @@ const P2_KEYS = {
   shield: ['Numpad3', 'ShiftRight', 'Semicolon'],
   grab: ['Numpad4', 'Quote'],
   smash: ['Numpad5', 'BracketRight'],
+  ultimate: ['Numpad6', 'Enter'],
   taunt: ['Numpad9'],
 };
 
@@ -128,6 +130,7 @@ export class InputController {
     if (check('shield')) bits |= INPUT_BITS.SHIELD;
     if (check('grab')) bits |= INPUT_BITS.GRAB;
     if (check('smash')) bits |= INPUT_BITS.SMASH;
+    if (check('ultimate')) bits |= INPUT_BITS.ULTIMATE;
     if (check('taunt')) bits |= INPUT_BITS.TAUNT;
     return bits;
   }
@@ -159,8 +162,9 @@ export class InputController {
     if (btn(1)) bits |= INPUT_BITS.SPECIAL;
     // Shield / Air Dodge: LT (6), RT (7)
     if (btn(6) || btn(7)) bits |= INPUT_BITS.SHIELD;
-    // Grab: LB (4), RB (5)
-    if (btn(4) || btn(5)) bits |= INPUT_BITS.GRAB;
+    // Grab: LB (4) or RB (5); Holiday Ultimate: LB+RB together!
+    if (btn(4) && btn(5)) bits |= INPUT_BITS.ULTIMATE;
+    else if (btn(4) || btn(5)) bits |= INPUT_BITS.GRAB;
 
     // Right Stick = Smash C-Stick!
     if (Math.hypot(cx, cy) > 0.55) {

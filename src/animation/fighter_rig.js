@@ -1,355 +1,467 @@
 /**
- * Season's Beatings — Draco .glb Rigged Fighter & Bespoke 3D Projectile Visual Manager
- * Loads headless-Blender rigged .glb fighters via GLTFLoader + DRACOLoader, clones independent
- * skeletons with SkeletonUtils.clone, drives all 14 baked NLA clips via AAAAnimationController,
- * and layers shield bubbles, landing squash-and-stretch, hit flash, charge glow, and weapon-tip tracking.
+ * Season's Beatings — 2.5D Illustrated Cartoon Rigged Fighter & Projectile Engine
+ *
+ * Renders each holiday hero (St. Nick, Hopper, Finnegan, Eros) as a crisp, high-contrast
+ * Hybrid Pixar-Meets-Arcade-Cartoon 2.5D illustrated fighter with:
+ *   - 4 expressive hand-painted full-body cartoon poses per fighter (idle, run, attack, hitstun)
+ *     aligned strictly by body centroid & grounded foot baseline (`sprites_manifest.json`)
+ *   - Custom `Cartoon25DShader` supporting lighting-mood tinting, crisp warm-ivory hit-flash,
+ *     Smash charge pulse, invulnerability blink, AND an edge-detected golden silhouette aura
+ *     when the fighter's Holiday Ultimate Meter reaches 100%!
+ *   - Juicy live 2.5D skeletal/procedural animation across all 15 clips (breathing bounce,
+ *     stride rock, jumpsquat compression, double-jump somersault, heavy attack anticipation +
+ *     forward lunge, Ultimate hover burst, hitstun shake/tumble, victory hops)
+ *   - Height-scaled grounded shadow oval, translucent Smash shield bubble, and crisp
+ *     illustrated 2.5D spinning/oriented holiday projectiles
  */
 
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { FIGHTERS } from '../core/contracts.js';
-import { AAAAnimationController, CriticallyDampedSpring } from '../core/aaa_gameplay_physics_audio.js';
+import { FIGHTERS, FIGHTER_IDS } from '../core/contracts.js';
 
-const PROJECTILE_GLB_PATHS = {
-  present_bomb: './assets/models/proj_present_bomb.glb',
-  easter_egg: './assets/models/proj_easter_egg.glb',
-  gold_coin: './assets/models/proj_gold_coin.glb',
-  pot_anvil: './assets/models/proj_pot_anvil.glb',
-  heart_arrow: './assets/models/proj_heart_arrow.glb',
+// Fallback manifest metrics in case async JSON fetch hasn't resolved on frame 0
+const DEFAULT_FIGHTER_METRICS = {
+  santa: {
+    idle: { aspect: 1.06, cxRatio: 0.53, footYRatio: 0.98, path: './assets/sprites/fighters/santa/idle.webp' },
+    run: { aspect: 0.77, cxRatio: 0.56, footYRatio: 0.98, path: './assets/sprites/fighters/santa/run.webp' },
+    attack: { aspect: 1.09, cxRatio: 0.37, footYRatio: 0.98, path: './assets/sprites/fighters/santa/attack.webp' },
+    hitstun: { aspect: 1.14, cxRatio: 0.58, footYRatio: 0.98, path: './assets/sprites/fighters/santa/hitstun.webp' },
+  },
+  bunny: {
+    idle: { aspect: 0.68, cxRatio: 0.51, footYRatio: 0.98, path: './assets/sprites/fighters/bunny/idle.webp' },
+    run: { aspect: 0.91, cxRatio: 0.46, footYRatio: 0.98, path: './assets/sprites/fighters/bunny/run.webp' },
+    attack: { aspect: 1.02, cxRatio: 0.45, footYRatio: 0.98, path: './assets/sprites/fighters/bunny/attack.webp' },
+    hitstun: { aspect: 1.00, cxRatio: 0.55, footYRatio: 0.98, path: './assets/sprites/fighters/bunny/hitstun.webp' },
+  },
+  leprechaun: {
+    idle: { aspect: 0.88, cxRatio: 0.51, footYRatio: 0.98, path: './assets/sprites/fighters/leprechaun/idle.webp' },
+    run: { aspect: 0.94, cxRatio: 0.49, footYRatio: 0.98, path: './assets/sprites/fighters/leprechaun/run.webp' },
+    attack: { aspect: 0.94, cxRatio: 0.46, footYRatio: 0.98, path: './assets/sprites/fighters/leprechaun/attack.webp' },
+    hitstun: { aspect: 0.95, cxRatio: 0.48, footYRatio: 0.98, path: './assets/sprites/fighters/leprechaun/hitstun.webp' },
+  },
+  cupid: {
+    idle: { aspect: 0.92, cxRatio: 0.51, footYRatio: 0.98, path: './assets/sprites/fighters/cupid/idle.webp' },
+    run: { aspect: 0.88, cxRatio: 0.50, footYRatio: 0.98, path: './assets/sprites/fighters/cupid/run.webp' },
+    attack: { aspect: 0.89, cxRatio: 0.45, footYRatio: 0.98, path: './assets/sprites/fighters/cupid/attack.webp' },
+    hitstun: { aspect: 0.96, cxRatio: 0.55, footYRatio: 0.98, path: './assets/sprites/fighters/cupid/hitstun.webp' },
+  },
 };
 
-const PLAYER_BADGE_COLORS = ['#E11D48', '#38BDF8', '#10B981', '#F472B6'];
+const DEFAULT_PROJ_METRICS = {
+  present_bomb: { path: './assets/sprites/projectiles/present_bomb.webp', aspect: 0.77, baseSize: 0.72 },
+  easter_egg: { path: './assets/sprites/projectiles/easter_egg.webp', aspect: 0.77, baseSize: 0.64 },
+  gold_coin: { path: './assets/sprites/projectiles/gold_coin.webp', aspect: 0.98, baseSize: 0.58 },
+  heart_arrow: { path: './assets/sprites/projectiles/heart_arrow.webp', aspect: 3.71, baseSize: 0.36 },
+  pot_anvil: { path: './assets/sprites/projectiles/gold_coin.webp', aspect: 0.98, baseSize: 0.96 },
+};
 
-/**
- * Pixar Stylized Tactile PBR Shader Enhancement (`onBeforeCompile`):
- * Adds warm velvet/subsurface shadow wrap + crisp silhouette Fresnel rim separation
- * onto every MeshStandardMaterial loaded from our headless-Blender fighter GLBs!
- */
-function enhancePixarFighterMaterial(mat) {
-  if (!mat || !mat.isMeshStandardMaterial || mat.userData._pixarEnhanced) return mat;
-  mat.userData._pixarEnhanced = true;
-  mat.envMapIntensity = 1.25;
-  const isSkinOrFur = /Skin|Rosy|Fur|Velvet|Beard|Wings|Tweed|Vest|Hair/i.test(mat.name || '');
-  const rimStrength = isSkinOrFur ? 0.42 : 0.28;
-  const wrapStrength = isSkinOrFur ? 0.14 : 0.06;
+// Visual height multiplier per fighter (slightly taller than physics capsule so ears/hats/wings read heroically!)
+const FIGHTER_VISUAL_HEIGHT = {
+  santa: 2.38,
+  bunny: 2.52,
+  leprechaun: 2.18,
+  cupid: 2.48,
+};
 
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uPixarRimColor = { value: new THREE.Color('#b8e6ff') };
-    shader.uniforms.uPixarWarmBounce = { value: new THREE.Color('#ffbe88') };
-    shader.uniforms.uPixarRimStrength = { value: rimStrength };
-    shader.uniforms.uPixarWrapStrength = { value: wrapStrength };
+const MOOD_FIGHTER_TINT = {
+  aurora_twilight: new THREE.Color('#f4f8ff'),
+  golden_hour: new THREE.Color('#fff5e0'),
+  high_fantasy_day: new THREE.Color('#ffffff'),
+  rose_sunset: new THREE.Color('#fff2f7'),
+  storm_noir: new THREE.Color('#dce8ff'),
+};
 
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform vec3 uPixarRimColor;
-        uniform vec3 uPixarWarmBounce;
-        uniform float uPixarRimStrength;
-        uniform float uPixarWrapStrength;`
-      )
-      .replace(
-        '#include <dithering_fragment>',
-        `{
-          vec3 pN = normalize(vNormal);
-          vec3 pV = normalize(vViewPosition);
-          float pNdotV = clamp(abs(dot(pN, pV)), 0.0, 1.0);
-          float pRim = pow(max(1.0 - pNdotV, 0.0001), 2.8) * smoothstep(-0.35, 0.65, pN.y);
-          float pWarmSide = clamp(dot(pN, normalize(vec3(0.45, 0.55, 0.70))) * 0.5 + 0.5, 0.0, 1.0);
-          gl_FragColor.rgb += diffuseColor.rgb * uPixarWarmBounce * (pWarmSide * uPixarWrapStrength);
-          gl_FragColor.rgb += mix(uPixarWarmBounce, uPixarRimColor, smoothstep(-0.2, 0.7, -pN.x + pN.y * 0.4)) * (pRim * uPixarRimStrength);
-        }
-        #include <dithering_fragment>`
-      );
-  };
-  mat.customProgramCacheKey = () => `pixar_fighter_${isSkinOrFur ? 'soft' : 'hard'}`;
-  mat.needsUpdate = true;
-  return mat;
+class DampedSpring {
+  constructor(initial = 1.0, stiffness = 240, damping = 18) {
+    this.value = initial;
+    this.velocity = 0;
+    this.stiffness = stiffness;
+    this.damping = damping;
+  }
+  update(target, dt) {
+    const safeDt = Math.min(Math.max(dt, 0), 0.05);
+    const force = (target - this.value) * this.stiffness;
+    this.velocity += (force - this.velocity * this.damping) * safeDt;
+    this.value += this.velocity * safeDt;
+    return this.value;
+  }
+  impulse(dv) {
+    this.velocity += dv;
+  }
 }
 
-function createSoftShadowTexture() {
+function createSoftShadowTexture(size = 128) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0.0, 'rgba(6,10,18,0.68)');
-  g.addColorStop(0.55, 'rgba(6,10,18,0.34)');
-  g.addColorStop(1.0, 'rgba(6,10,18,0.0)');
+  const h = size * 0.5;
+  const g = ctx.createRadialGradient(h, h, 2, h, h, h - 2);
+  g.addColorStop(0.0, 'rgba(6, 10, 24, 0.62)');
+  g.addColorStop(0.55, 'rgba(8, 14, 30, 0.34)');
+  g.addColorStop(1.0, 'rgba(8, 14, 30, 0.0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-export class FighterVisualManager {
-  constructor(scene) {
-    this.scene = scene;
-    this.loader = new GLTFLoader();
-    const draco = new DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-    this.loader.setDRACOLoader(draco);
+function createCartoon25DMaterial(initialTex = null) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    uniforms: {
+      uMap: { value: initialTex },
+      uMoodTint: { value: new THREE.Color('#ffffff') },
+      uHitFlash: { value: 0.0 },
+      uChargeColor: { value: new THREE.Color('#fbbf24') },
+      uChargeAmt: { value: 0.0 },
+      uUltReady: { value: 0.0 },
+      uInvuln: { value: 0.0 },
+      uTime: { value: 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap;
+      uniform vec3 uMoodTint;
+      uniform float uHitFlash;
+      uniform vec3 uChargeColor;
+      uniform float uChargeAmt;
+      uniform float uUltReady;
+      uniform float uInvuln;
+      uniform float uTime;
+      varying vec2 vUv;
 
-    this.fighterCache = new Map();
-    this.projectileCache = new Map();
-    this.activeFighters = new Map(); // slot -> FighterActor
-    this.activeProjectiles = new Map(); // projId -> { mesh, type }
+      void main() {
+        vec4 tex = texture2D(uMap, vUv);
+        float a = tex.a;
+
+        // Subtle golden silhouette rim glow when Holiday Ultimate is 100% READY or during Ultimate!
+        float aura = 0.0;
+        if (uUltReady > 0.02 && a < 0.85) {
+          float rad = 0.012 + 0.004 * sin(uTime * 10.0);
+          float n = 0.0;
+          n = max(n, texture2D(uMap, vUv + vec2(rad, 0.0)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(-rad, 0.0)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(0.0, rad)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(0.0, -rad)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(rad * 0.72, rad * 0.72)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(-rad * 0.72, -rad * 0.72)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(-rad * 0.72, rad * 0.72)).a);
+          n = max(n, texture2D(uMap, vUv + vec2(rad * 0.72, -rad * 0.72)).a);
+          aura = clamp(n - a, 0.0, 1.0) * uUltReady;
+        }
+
+        float finalAlpha = max(a, aura * 0.92);
+        if (finalAlpha < 0.03) discard;
+
+        // Crisp sRGB-vibrant cartoon shading with gentle mood harmony
+        vec3 col = tex.rgb * uMoodTint;
+        // Subtle top-down highlight gradient for lush 2.5D volume
+        col *= (0.96 + 0.08 * smoothstep(0.08, 0.92, vUv.y));
+
+        // Smash charge tint pulse
+        if (uChargeAmt > 0.01) {
+          col = mix(col, col * 1.15 + uChargeColor * 0.42, uChargeAmt);
+        }
+
+        // Crisp warm comic hit-flash (keeps expression & lineart readable even on bright white/cream fur!)
+        if (uHitFlash > 0.01) {
+          col = mix(col, vec3(1.0, 0.90, 0.64), clamp(uHitFlash * 0.48, 0.0, 0.52));
+        }
+
+        // Invulnerability respawn shimmer
+        if (uInvuln > 0.5) {
+          col = mix(col, vec3(0.75, 0.90, 1.0), 0.35);
+          finalAlpha *= 0.78;
+        }
+
+        // Composite golden Ultimate rim outline cleanly behind/around sprite contour
+        vec3 ultCol = mix(vec3(1.0, 0.72, 0.12), vec3(1.0, 0.98, 0.65), 0.5 + 0.5 * sin(uTime * 12.0 + vUv.y * 8.0));
+        col = mix(ultCol * 1.15, col, smoothstep(0.15, 0.75, a));
+
+        gl_FragColor = vec4(col, finalAlpha);
+      }
+    `,
+  });
+}
+
+export class FighterVisualManager {
+  constructor(scene, renderer = null) {
+    this.scene = scene;
+    this.renderer = renderer;
+    this.maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 4) : 4;
+
+    this.texLoader = new THREE.TextureLoader();
+    this.metrics = { fighters: DEFAULT_FIGHTER_METRICS, projectiles: DEFAULT_PROJ_METRICS };
+    this.fighterTextures = new Map(); // `${fid}:${pose}` -> THREE.Texture
+    this.projTextures = new Map();    // `projType` -> THREE.Texture
+
+    this.root = new THREE.Group();
+    this.root.name = 'HolidayFighters25DRoot';
+    scene.add(this.root);
+
+    this.projRoot = new THREE.Group();
+    this.projRoot.name = 'HolidayProjectiles25DRoot';
+    scene.add(this.projRoot);
+
+    this.shadowTex = createSoftShadowTexture(128);
+    this.activeFighters = new Map(); // slot -> actor
+    this.activeProjectiles = new Map(); // id -> projVisual
     this.clipsPlayed = new Set();
-    this._shadowTex = createSoftShadowTexture();
-    this._tmpVecA = new THREE.Vector3();
-    this._tmpVecB = new THREE.Vector3();
+    this.currentMood = 'aurora_twilight';
+    this.elapsedSec = 0;
+  }
+
+  _loadTex(url) {
+    return new Promise((resolve) => {
+      this.texLoader.load(
+        url,
+        (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = this.maxAniso;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.generateMipmaps = true;
+          tex.needsUpdate = true;
+          resolve(tex);
+        },
+        undefined,
+        () => resolve(null)
+      );
+    });
   }
 
   async preloadAll() {
-    const fighterEntries = Object.values(FIGHTERS);
-    const loadTasks = [];
-
-    for (const def of fighterEntries) {
-      loadTasks.push(
-        this._loadGlbSafe(def.glbPath).then((gltf) => {
-          if (gltf) this.fighterCache.set(def.id, gltf);
-        })
-      );
-    }
-
-    for (const [type, path] of Object.entries(PROJECTILE_GLB_PATHS)) {
-      loadTasks.push(
-        this._loadGlbSafe(path).then((gltf) => {
-          if (gltf) this.projectileCache.set(type, gltf);
-        })
-      );
-    }
-
-    await Promise.all(loadTasks);
-  }
-
-  async _loadGlbSafe(url) {
     try {
-      const gltf = await this.loader.loadAsync(url);
-      gltf.scene.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          if (obj.material) {
-            obj.material.envMapIntensity = 1.15;
+      const resp = await fetch('./assets/sprites/sprites_manifest.json');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.fighters) this.metrics.fighters = data.fighters;
+        if (data?.projectiles) {
+          for (const [k, v] of Object.entries(data.projectiles)) {
+            this.metrics.projectiles[k] = {
+              ...(DEFAULT_PROJ_METRICS[k] || { baseSize: 0.65 }),
+              ...v,
+            };
           }
         }
-      });
-      return gltf;
-    } catch (err) {
-      console.warn(`[FighterVisualManager] Failed to load ${url}:`, err);
-      return null;
+      }
+    } catch (_) {}
+
+    const tasks = [];
+    for (const fid of FIGHTER_IDS) {
+      const fMeta = this.metrics.fighters[fid] || DEFAULT_FIGHTER_METRICS[fid];
+      for (const pose of ['idle', 'run', 'attack', 'hitstun']) {
+        const url = fMeta?.[pose]?.path || `./assets/sprites/fighters/${fid}/${pose}.webp`;
+        tasks.push(
+          this._loadTex(url).then((tex) => {
+            if (tex) this.fighterTextures.set(`${fid}:${pose}`, tex);
+          })
+        );
+      }
+    }
+    for (const [ptype, pmeta] of Object.entries(this.metrics.projectiles)) {
+      tasks.push(
+        this._loadTex(pmeta.path).then((tex) => {
+          if (tex) this.projTextures.set(ptype, tex);
+        })
+      );
+    }
+    await Promise.all(tasks);
+
+    // Refresh any already-mounted actors immediately after preload resolves
+    for (const actor of this.activeFighters.values()) {
+      this._applyPose(actor, actor.currentPose || 'idle', true);
     }
   }
 
-  syncRoster(simFighters) {
-    // Dispose fighters no longer present or whose fighterId changed
-    const wantedSlots = new Set(simFighters.map((f) => f.slot));
+  setMood(moodName) {
+    this.currentMood = moodName || 'aurora_twilight';
+    const tint = MOOD_FIGHTER_TINT[this.currentMood] || MOOD_FIGHTER_TINT.aurora_twilight;
+    for (const actor of this.activeFighters.values()) {
+      actor.spriteMat.uniforms.uMoodTint.value.copy(tint);
+    }
+  }
+
+  _disposeActor(actor) {
+    if (!actor) return;
+    if (actor.root.parent) actor.root.parent.remove(actor.root);
+    actor.spriteGeo?.dispose();
+    actor.spriteMat?.dispose();
+    actor.shadowMesh?.geometry?.dispose();
+    actor.shadowMesh?.material?.dispose();
+    actor.shieldMesh?.geometry?.dispose();
+    actor.shieldMesh?.material?.dispose();
+  }
+
+  syncRoster(fighters) {
+    if (!Array.isArray(fighters)) return;
+    const validSlots = new Set();
+    for (const f of fighters) {
+      validSlots.add(f.slot);
+      const existing = this.activeFighters.get(f.slot);
+      if (existing && existing.fighterId === f.fighterId) continue;
+      if (existing) this._disposeActor(existing);
+      const actor = this._createFighterActor(f.slot, f.fighterId);
+      this.activeFighters.set(f.slot, actor);
+      this.root.add(actor.root);
+    }
     for (const [slot, actor] of this.activeFighters.entries()) {
-      const simF = simFighters.find((f) => f.slot === slot);
-      if (!wantedSlots.has(slot) || !simF || simF.fighterId !== actor.fighterId) {
-        this.scene.remove(actor.root);
-        for (const m of actor.tintedMaterials || []) {
-          if (m && typeof m.dispose === 'function') m.dispose();
-        }
-        actor.shieldMesh?.geometry?.dispose?.();
-        actor.shieldMesh?.material?.dispose?.();
-        actor.contactShadow?.geometry?.dispose?.();
-        actor.contactShadow?.material?.dispose?.();
-        actor.feetRing?.geometry?.dispose?.();
-        actor.feetRing?.material?.dispose?.();
+      if (!validSlots.has(slot)) {
+        this._disposeActor(actor);
         this.activeFighters.delete(slot);
       }
     }
-
-    for (const simF of simFighters) {
-      if (this.activeFighters.has(simF.slot)) continue;
-      const actor = this._createFighterActor(simF);
-      this.activeFighters.set(simF.slot, actor);
-      this.scene.add(actor.root);
-    }
   }
 
-  _createFighterActor(simF) {
-    const def = FIGHTERS[simF.fighterId] || FIGHTERS.santa;
+  _createFighterActor(slot, fighterId) {
+    const def = FIGHTERS[fighterId] || FIGHTERS.santa;
     const root = new THREE.Group();
-    root.name = `FighterActor_${simF.slot}_${simF.fighterId}`;
+    root.name = `Fighter25D_${slot}_${fighterId}`;
 
-    const modelHolder = new THREE.Group();
-    root.add(modelHolder);
+    // Layer slight Z separation per slot so 4 brawlers overlapping never Z-fight!
+    const slotZ = 0.08 + slot * 0.035;
 
-    const cached = this.fighterCache.get(simF.fighterId);
-    let animCtrl = null;
-    let weaponBone = null;
-    const tintedMaterials = [];
+    // Animated pivot group anchored at feet (y = 0)
+    const animPivot = new THREE.Group();
+    animPivot.position.z = slotZ;
+    root.add(animPivot);
 
-    if (cached) {
-      const cloned = SkeletonUtils.clone(cached.scene);
-      cloned.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          if (Array.isArray(obj.material)) {
-            obj.material = obj.material.map((m) => enhancePixarFighterMaterial(m.clone()));
-            tintedMaterials.push(...obj.material);
-          } else if (obj.material) {
-            obj.material = enhancePixarFighterMaterial(obj.material.clone());
-            tintedMaterials.push(obj.material);
-          }
-        }
-        if (obj.isBone && (obj.name === 'Weapon.R' || obj.name === 'Forearm.R' || obj.name === 'Hand.R')) {
-          if (!weaponBone || obj.name === 'Weapon.R') weaponBone = obj;
-        }
-      });
-      modelHolder.add(cloned);
+    // Illustrated 2.5D sprite quad (origin normalized to bottom-center via geometry offset!)
+    const spriteGeo = new THREE.PlaneGeometry(1, 1);
+    const initialTex = this.fighterTextures.get(`${fighterId}:idle`) || null;
+    const spriteMat = createCartoon25DMaterial(initialTex);
+    const moodTint = MOOD_FIGHTER_TINT[this.currentMood] || MOOD_FIGHTER_TINT.aurora_twilight;
+    spriteMat.uniforms.uMoodTint.value.copy(moodTint);
+    spriteMat.uniforms.uChargeColor.value.set(def.vfxPrimaryHex || '#fbbf24');
 
-      if (cached.animations && cached.animations.length > 0) {
-        animCtrl = new AAAAnimationController(THREE, cloned, cached.animations);
-        animCtrl.play('Idle', { fadeSec: 0.05 });
-        this.clipsPlayed.add('Idle');
-      }
-    } else {
-      // Emergency volumetric fallback if a GLB failed network load
-      const fallbackMat = new THREE.MeshStandardMaterial({
-        color: def.accentHex,
-        roughness: 0.45,
-        metalness: 0.15,
-      });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(def.radius * 0.8, def.height * 0.45, 8, 16), fallbackMat);
-      body.position.y = def.height * 0.5;
-      body.castShadow = true;
-      modelHolder.add(body);
-      tintedMaterials.push(fallbackMat);
-    }
+    const spriteMesh = new THREE.Mesh(spriteGeo, spriteMat);
+    spriteMesh.renderOrder = 20 + slot;
+    animPivot.add(spriteMesh);
 
-    // Translucent Fresnel-look Shield Bubble (hidden unless shielding)
-    const shieldGeo = new THREE.SphereGeometry(def.height * 0.62, 24, 18);
-    const shieldMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(PLAYER_BADGE_COLORS[simF.slot % 4]),
-      emissive: new THREE.Color(PLAYER_BADGE_COLORS[simF.slot % 4]),
-      emissiveIntensity: 0.55,
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.12,
-      metalness: 0.1,
-      depthWrite: false,
-    });
-    const shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
-    shieldMesh.position.y = def.height * 0.52;
+    // Soft grounded shadow ellipse resting cleanly on stage surface
+    const shadowMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.65, 0.42),
+      new THREE.MeshBasicMaterial({
+        map: this.shadowTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+      })
+    );
+    shadowMesh.position.set(0, 0.03, slotZ - 0.05);
+    shadowMesh.renderOrder = 10;
+    root.add(shadowMesh);
+
+    // Translucent Smash Shield Bubble
+    const shieldMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(1.22, 32),
+      new THREE.MeshBasicMaterial({
+        color: def.accentHex || '#38bdf8',
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    shieldMesh.position.set(0, 1.08, slotZ + 0.08);
+    shieldMesh.renderOrder = 32;
     shieldMesh.visible = false;
     root.add(shieldMesh);
 
-    // Soft grounded Pixar AO contact drop-shadow disc
-    const shadowGeo = new THREE.CircleGeometry(def.radius * 1.15, 24);
-    shadowGeo.rotateX(-Math.PI / 2);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x050810,
-      map: this._shadowTex,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    });
-    const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
-    contactShadow.position.y = 0.018;
-    root.add(contactShadow);
-
-    // Subtle refined P1/P2/P3/P4 slot ring on deck (hidden in Look-Dev portraits!)
-    const ringGeo = new THREE.RingGeometry(def.radius * 0.88, def.radius * 0.99, 28);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: PLAYER_BADGE_COLORS[simF.slot % 4],
-      transparent: true,
-      opacity: 0.36,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
-    const feetRing = new THREE.Mesh(ringGeo, ringMat);
-    feetRing.position.y = 0.026;
-    root.add(feetRing);
-
-    return {
-      slot: simF.slot,
-      fighterId: simF.fighterId,
+    const actor = {
+      slot,
+      fighterId,
       def,
       root,
-      modelHolder,
-      animCtrl,
-      weaponBone,
-      tintedMaterials,
+      animPivot,
+      spriteMesh,
+      spriteGeo,
+      spriteMat,
+      shadowMesh,
       shieldMesh,
-      contactShadow,
-      feetRing,
-      squashSpring: new CriticallyDampedSpring(1.0, 18.0),
-      yawSpring: new CriticallyDampedSpring(simF.facing >= 0 ? -Math.PI * 0.5 - 0.32 : Math.PI * 0.5 + 0.32, 22.0),
-      lastGrounded: true,
-      lastStateKey: '',
+      currentPose: 'idle',
+      facingSign: 1,
+      squashSpring: new DampedSpring(1.0, 260, 17),
+      leanSpring: new DampedSpring(0.0, 220, 16),
+      lungeSpring: new DampedSpring(0.0, 280, 18),
       hitFlashTimer: 0,
-      prevX: simF.x,
-      prevY: simF.y,
+      lastGrounded: true,
+      spinAngle: 0,
+      animTime: slot * 1.15,
     };
+    this._applyPose(actor, 'idle', true);
+    return actor;
   }
 
-  _resolveDesiredClip(simF) {
-    if (simF.clip) {
-      const isAction =
-        simF.clip.startsWith('Attack_') ||
-        simF.clip.startsWith('Special_') ||
-        simF.clip === 'DoubleJump';
-      return {
-        clip: simF.clip,
-        once: isAction,
-        fade: isAction ? 0.05 : 0.1,
-      };
+  _applyPose(actor, poseKey, force = false) {
+    if (!force && actor.currentPose === poseKey && actor.spriteMat.uniforms.uMap.value) return;
+    actor.currentPose = poseKey;
+    const tex =
+      this.fighterTextures.get(`${actor.fighterId}:${poseKey}`) ||
+      this.fighterTextures.get(`${actor.fighterId}:idle`) ||
+      null;
+    if (tex) {
+      actor.spriteMat.uniforms.uMap.value = tex;
     }
-    if (simF.state === 'victory') return { clip: 'Victory', once: false, fade: 0.15 };
-    if (simF.state === 'hitstun') return { clip: 'Hitstun', once: false, fade: 0.06 };
-    if (simF.state === 'shield') return { clip: 'Shield', once: false, fade: 0.08 };
-    if (simF.state === 'crouch') return { clip: 'Crouch', once: false, fade: 0.08 };
-    if (simF.state === 'ledge') return { clip: 'Jump', once: false, fade: 0.08 };
-    if (simF.state === 'air_dodge') return { clip: 'DoubleJump', once: true, fade: 0.05 };
-    if (simF.state === 'attack' && simF.moveKey) {
-      const def = FIGHTERS[simF.fighterId];
-      const move = def?.moves?.[simF.moveKey];
-      return { clip: move?.clip || 'Attack_Jab', once: true, fade: 0.05 };
+
+    const fMeta = this.metrics.fighters[actor.fighterId] || DEFAULT_FIGHTER_METRICS[actor.fighterId];
+    const pMeta = fMeta?.[poseKey] || fMeta?.idle || { aspect: 1.0, cxRatio: 0.5, footYRatio: 0.98 };
+    const visH = FIGHTER_VISUAL_HEIGHT[actor.fighterId] || 2.35;
+    // Slight dynamic scale lift on dramatic attack/hitstun silhouettes
+    const poseScale = poseKey === 'attack' ? 1.04 : poseKey === 'hitstun' ? 0.98 : 1.0;
+    const h = visH * poseScale;
+    const w = h * (pMeta.aspect || 1.0);
+
+    actor.spriteMesh.scale.set(w, h, 1);
+    // Align exact body centroid horizontally & feet at y=0 vertically!
+    const offX = (0.5 - (pMeta.cxRatio ?? 0.5)) * w;
+    const offY = ((pMeta.footYRatio ?? 0.98) - 0.5) * h - 0.04;
+    actor.spriteMesh.position.set(offX, offY, 0);
+  }
+
+  _resolvePoseAndClip(simF) {
+    if (simF.clip && simF.clip !== 'Idle' && simF.state === 'idle' && simF.percent > 0) {
+      // Preserve explicit Look-Dev showcase clip overrides
+      const c = simF.clip;
+      if (c === 'Attack_Heavy' || c === 'Attack_Jab' || c === 'Special_Cast' || c === 'Ultimate') {
+        return { clip: c, pose: 'attack' };
+      }
+      if (c === 'Special_Dash' || c === 'Run' || c === 'Jump' || c === 'DoubleJump' || c === 'Fall') {
+        return { clip: c, pose: 'run' };
+      }
+      if (c === 'Hitstun') return { clip: c, pose: 'hitstun' };
     }
+
+    if (simF.state === 'victory' || simF.clip === 'Victory') return { clip: 'Victory', pose: 'idle' };
+    if (simF.state === 'hitstun' || simF.state === 'grabbed') return { clip: 'Hitstun', pose: 'hitstun' };
+    if (simF.state === 'attack') {
+      const c = simF.clip || 'Attack_Jab';
+      if (c === 'Special_Dash') return { clip: c, pose: 'run' };
+      return { clip: c, pose: 'attack' };
+    }
+    if (simF.state === 'shield' || simF.state === 'air_dodge') return { clip: 'Shield', pose: 'idle' };
+    if (simF.state === 'crouch') return { clip: 'Crouch', pose: 'idle' };
+    if (simF.state === 'jumpsquat') return { clip: 'Jump', pose: 'run' };
     if (!simF.grounded) {
-      if (simF.vy > 1.5) return { clip: 'Jump', once: false, fade: 0.08 };
-      return { clip: 'Fall', once: false, fade: 0.1 };
+      if (simF.clip === 'DoubleJump') return { clip: 'DoubleJump', pose: 'run' };
+      return { clip: simF.vy > 0.8 ? 'Jump' : 'Fall', pose: 'run' };
     }
-    const speed = Math.abs(simF.vx);
-    if (speed > 4.2) return { clip: 'Run', once: false, fade: 0.1 };
-    if (speed > 0.65) return { clip: 'Walk', once: false, fade: 0.1 };
-    return { clip: 'Idle', once: false, fade: 0.12 };
-  }
-
-  getWeaponTipWorldPositions(slot) {
-    const actor = this.activeFighters.get(slot);
-    if (!actor) return null;
-    if (actor.weaponBone) {
-      actor.weaponBone.getWorldPosition(this._tmpVecA);
-      const facing = actor.yawSpring.value >= 0 ? 1 : -1;
-      this._tmpVecB.set(
-        this._tmpVecA.x + facing * 0.92,
-        this._tmpVecA.y + 0.35,
-        this._tmpVecA.z + 0.1
-      );
-      return {
-        base: { x: this._tmpVecA.x, y: this._tmpVecA.y, z: this._tmpVecA.z },
-        tip: { x: this._tmpVecB.x, y: this._tmpVecB.y, z: this._tmpVecB.z },
-      };
+    if (Math.abs(simF.vx) > 0.65) {
+      return { clip: Math.abs(simF.vx) > 4.2 ? 'Run' : 'Walk', pose: 'run' };
     }
-    const p = actor.root.position;
-    const facing = actor.yawSpring.value >= 0 ? 1 : -1;
-    return {
-      base: { x: p.x + facing * 0.4, y: p.y + 0.95, z: p.z },
-      tip: { x: p.x + facing * 1.45, y: p.y + 1.25, z: p.z },
-    };
+    return { clip: 'Idle', pose: 'idle' };
   }
 
   triggerHitFlash(slot, durationSec = 0.16) {
@@ -357,57 +469,130 @@ export class FighterVisualManager {
     if (actor) actor.hitFlashTimer = Math.max(actor.hitFlashTimer, durationSec);
   }
 
+  getWeaponTipWorldPos(slot) {
+    const actor = this.activeFighters.get(slot);
+    if (!actor) return null;
+    const p = actor.root.position;
+    const f = actor.facingSign || 1;
+    return {
+      base: { x: p.x + f * 0.35, y: p.y + 1.05, z: 0.25 },
+      tip: { x: p.x + f * 1.48, y: p.y + 1.25, z: 0.25 },
+    };
+  }
+
   update(dt, simState, alpha = 1.0) {
     if (!simState) return;
+    const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
+    this.elapsedSec += safeDt;
     this.syncRoster(simState.fighters);
 
     for (const simF of simState.fighters) {
       const actor = this.activeFighters.get(simF.slot);
       if (!actor) continue;
 
-      const alive = simF.stocks > 0 && simF.respawnTimer <= 0;
+      const alive = simF.stocks > 0 && simF.respawnTimer <= 0 && !simF.eliminated;
       actor.root.visible = alive;
       if (!alive) continue;
 
-      // Smoothly interpolate visual position (handles 60 Hz sim on 120/144 Hz monitors!)
+      actor.animTime += safeDt;
       const interpX = simF.prevX !== undefined ? simF.prevX + (simF.x - simF.prevX) * alpha : simF.x;
       const interpY = simF.prevY !== undefined ? simF.prevY + (simF.y - simF.prevY) * alpha : simF.y;
       actor.root.position.set(interpX, interpY, 0);
 
-      // Facing yaw: verified glTF forward is -Z -> -Math.PI/2 faces right (+X), +Math.PI/2 faces left (-X),
-      // Math.PI faces camera (+Z). Cant 18 deg toward camera (+Z) so chests & faces read heroically!
-      const isHeroFace = simF.heroFaceCamera || simF.state === 'victory';
-      const targetYaw = Number.isFinite(simF.customYaw)
-        ? simF.customYaw
-        : isHeroFace
-          ? (simF.facing >= 0 ? Math.PI - 0.32 : Math.PI + 0.32)
-          : (simF.facing >= 0 ? -Math.PI * 0.5 - 0.32 : Math.PI * 0.5 + 0.32);
-      if (dt <= 0.0001 || simF.snapOrientation) {
-        actor.yawSpring.value = targetYaw;
-        actor.yawSpring.velocity = 0;
-        actor.modelHolder.rotation.y = targetYaw;
-      } else {
-        actor.modelHolder.rotation.y = actor.yawSpring.update(targetYaw, dt);
-      }
+      const { clip, pose } = this._resolvePoseAndClip(simF);
+      this.clipsPlayed.add(clip);
+      this._applyPose(actor, pose);
 
-      // Tumble spin during high knockback
-      if (simF.tumble && simF.state === 'hitstun') {
-        actor.modelHolder.rotation.z += dt * 11.5 * -simF.facing;
-      } else {
-        actor.modelHolder.rotation.z *= Math.max(0, 1 - dt * 16);
-      }
+      const facing = simF.facing >= 0 ? 1 : -1;
+      actor.facingSign = facing;
 
-      // Landing / jumpsquat tactile squash-and-stretch spring
+      // Landing / takeoff tactile squash-and-stretch impulse
       if (!actor.lastGrounded && simF.grounded) {
-        actor.squashSpring.impulse(-4.2);
-      } else if (actor.lastGrounded && !simF.grounded && simF.vy > 4) {
-        actor.squashSpring.impulse(3.5);
+        actor.squashSpring.impulse(-4.4);
+      } else if (actor.lastGrounded && !simF.grounded && simF.vy > 3.5) {
+        actor.squashSpring.impulse(3.6);
       }
       actor.lastGrounded = simF.grounded;
-      const targetSquash = simF.state === 'jumpsquat' ? 0.84 : simF.state === 'crouch' ? 0.86 : 1.0;
-      const sy = THREE.MathUtils.clamp(actor.squashSpring.update(targetSquash, dt), 0.72, 1.28);
-      const sxz = 1.0 / Math.sqrt(sy);
-      actor.modelHolder.scale.set(sxz, sy, sxz);
+
+      // Per-clip juicy arcade 2.5D animation curves (breathing, stride bounce, anticipation, lunge, tumble!)
+      let targetSy = 1.0;
+      let targetLean = 0.0;
+      let targetLunge = 0.0;
+      let bobY = 0.0;
+
+      if (clip === 'Idle') {
+        const breath = Math.sin(actor.animTime * 4.8);
+        targetSy = 1.0 + breath * 0.032;
+        targetLean = Math.sin(actor.animTime * 2.4) * 0.028;
+      } else if (clip === 'Walk' || clip === 'Run') {
+        const freq = clip === 'Run' ? 14.0 : 9.0;
+        const stride = Math.abs(Math.sin(actor.animTime * freq));
+        bobY = stride * (clip === 'Run' ? 0.14 : 0.07);
+        targetSy = 0.96 + stride * 0.08;
+        targetLean = -0.10 * (clip === 'Run' ? 1.0 : 0.55);
+      } else if (clip === 'Crouch') {
+        targetSy = 0.74;
+        targetLean = -0.06;
+      } else if (clip === 'Jump' || clip === 'Fall') {
+        targetSy = simF.vy > 0 ? 1.10 : 0.96;
+        targetLean = THREE.MathUtils.clamp(-simF.vx * facing * 0.014, -0.18, 0.14);
+      } else if (clip === 'DoubleJump') {
+        targetSy = 1.04;
+        actor.spinAngle -= safeDt * 14.5;
+      } else if (clip === 'Attack_Jab' || clip === 'Attack_Heavy' || clip === 'Special_Cast' || clip === 'Special_Dash' || clip === 'Ultimate') {
+        const mf = simF.moveFrame || 0;
+        const isUlt = clip === 'Ultimate';
+        if (mf < 5) {
+          // Snappy anticipation coil back
+          targetLunge = -0.18;
+          targetLean = 0.14;
+          targetSy = 0.92;
+        } else {
+          // Explosive forward follow-through strike!
+          targetLunge = isUlt ? 0.34 : clip === 'Attack_Heavy' ? 0.28 : 0.18;
+          targetLean = -0.12;
+          targetSy = isUlt ? 1.12 : 1.04;
+          if (isUlt) bobY = 0.32 + Math.sin(actor.animTime * 22.0) * 0.08;
+        }
+      } else if (clip === 'Hitstun') {
+        targetSy = 0.92;
+        targetLean = 0.22;
+        if (simF.tumble) actor.spinAngle += safeDt * 12.0;
+      } else if (clip === 'Victory') {
+        const hop = Math.abs(Math.sin(actor.animTime * 6.5));
+        bobY = hop * 0.28;
+        targetSy = 0.95 + hop * 0.12;
+      }
+
+      if (clip !== 'DoubleJump' && !(clip === 'Hitstun' && simF.tumble)) {
+        actor.spinAngle *= Math.max(0, 1 - safeDt * 18);
+      }
+
+      const sy = THREE.MathUtils.clamp(actor.squashSpring.update(targetSy, safeDt), 0.70, 1.28);
+      const sx = 1.0 / Math.sqrt(sy);
+      const lean = actor.leanSpring.update(targetLean, safeDt);
+      const lunge = actor.lungeSpring.update(targetLunge, safeDt);
+
+      actor.animPivot.scale.set(facing * sx, sy, 1.0);
+      actor.animPivot.position.x = facing * lunge;
+      actor.animPivot.position.y = bobY;
+      actor.animPivot.rotation.z = facing * (lean + actor.spinAngle);
+
+      // Ground contact shadow: stays pinned smoothly beneath grounded/low fighters!
+      const heightAboveFloor = Math.max(0, interpY);
+      const shadowFade = THREE.MathUtils.clamp(1.0 - heightAboveFloor * 0.16, 0.15, 1.0);
+      actor.shadowMesh.visible = heightAboveFloor < 6.0 && !simF.hideFeetRing;
+      actor.shadowMesh.position.set(0, -interpY + (simF.onPlatformId ? interpY : 0) + 0.03, actor.animPivot.position.z - 0.05);
+      // Pin shadow directly to fighter's local floor when on a platform or grounded
+      if (simF.grounded) {
+        actor.shadowMesh.position.y = 0.02;
+        actor.shadowMesh.scale.set(1.05, 1.0, 1.0);
+        actor.shadowMesh.material.opacity = 0.68;
+      } else {
+        actor.shadowMesh.position.y = Math.max(-interpY + 0.02, -4.5);
+        actor.shadowMesh.scale.set(0.95 * shadowFade, shadowFade, 1.0);
+        actor.shadowMesh.material.opacity = 0.52 * shadowFade;
+      }
 
       // Shield bubble scaling
       const shielding = simF.state === 'shield';
@@ -415,99 +600,67 @@ export class FighterVisualManager {
       if (shielding) {
         const sRatio = Math.max(0.32, (simF.shieldHp || 0) / 100);
         actor.shieldMesh.scale.setScalar(sRatio);
-        actor.shieldMesh.material.opacity = 0.22 + 0.24 * sRatio;
-      }
-      if (actor.contactShadow) actor.contactShadow.visible = simF.grounded;
-      actor.feetRing.visible = simF.grounded && !simF.heroFaceCamera && !simF.hideFeetRing;
-
-      // Invulnerability blink & hit/charge emissive flash
-      if (actor.hitFlashTimer > 0) actor.hitFlashTimer = Math.max(0, actor.hitFlashTimer - dt);
-      const isInvulnBlink = simF.invulnFrames > 0 && Math.floor(simState.frame / 3) % 2 === 0;
-      const isCharging = simF.state === 'attack' && simF.chargeFrames > 0;
-      for (const mat of actor.tintedMaterials) {
-        if (!mat || !mat.emissive) continue;
-        if (actor.hitFlashTimer > 0) {
-          // Crisp warm golden-amber hit-flash preserving full fighter color & silhouette (never blows out to solid white!)
-          mat.emissive.setHex(0xffd28a);
-          mat.emissiveIntensity = 0.24;
-        } else if (isCharging) {
-          mat.emissive.set(actor.def.vfxPrimaryHex);
-          mat.emissiveIntensity = 0.28 + 0.22 * Math.sin(simState.frame * 0.55);
-        } else if (isInvulnBlink) {
-          mat.emissive.setHex(0x93c5fd);
-          mat.emissiveIntensity = 0.32;
-        } else {
-          mat.emissive.setHex(0x000000);
-          mat.emissiveIntensity = 0.0;
-        }
+        actor.shieldMesh.material.opacity = 0.20 + 0.24 * sRatio;
       }
 
-      // Drive baked glTF NLA clips via AAAAnimationController!
-      if (actor.animCtrl) {
-        const desired = this._resolveDesiredClip(simF);
-        const stateSig = `${simF.state}:${simF.moveKey || ''}:${desired.clip}:${simF.moveFrame <= 1 ? 'start' : 'cont'}`;
-        if (desired.clip !== actor.animCtrl.activeName || (desired.once && simF.moveFrame <= 1 && stateSig !== actor.lastStateKey)) {
-          const played = actor.animCtrl.play(desired.clip, {
-            fadeSec: desired.fade,
-            once: desired.once,
-            timeScale: desired.clip.startsWith('Attack_') || desired.clip.startsWith('Special_') ? 1.35 : 1.0,
-          });
-          if (played) this.clipsPlayed.add(desired.clip);
-        }
-        actor.lastStateKey = stateSig;
-        actor.animCtrl.update(dt, Math.abs(simF.vx), actor.def.runSpeed);
-      }
+      // Shader status uniforms (Hit-Flash, Smash Charge, Golden Ultimate-Ready Rim Aura, Invuln!)
+      if (actor.hitFlashTimer > 0) actor.hitFlashTimer = Math.max(0, actor.hitFlashTimer - safeDt);
+      const u = actor.spriteMat.uniforms;
+      u.uTime.value = this.elapsedSec;
+      u.uHitFlash.value = actor.hitFlashTimer > 0 ? Math.min(1.0, actor.hitFlashTimer * 7.5) : 0.0;
+      const isCharging = simF.state === 'attack' && (simF.chargeFrames || 0) > 0;
+      u.uChargeAmt.value = isCharging ? 0.45 + 0.35 * Math.sin(this.elapsedSec * 24.0) : 0.0;
+      const ultReady = (simF.ultimateMeter || 0) >= 100 || clip === 'Ultimate';
+      u.uUltReady.value = ultReady ? (clip === 'Ultimate' ? 1.0 : 0.85) : 0.0;
+      const isInvulnBlink = (simF.invulnFrames || 0) > 0 && Math.floor((simState.frame || 0) / 3) % 2 === 0;
+      u.uInvuln.value = isInvulnBlink ? 1.0 : 0.0;
     }
 
-    // Sync bespoke 3D projectiles
-    this._syncProjectiles(dt, simState.projectiles || []);
+    this._syncProjectiles(simState.projectiles || [], safeDt);
   }
 
-  _syncProjectiles(dt, simProjectiles) {
-    const aliveIds = new Set(simProjectiles.map((p) => p.id));
-    for (const [id, entry] of this.activeProjectiles.entries()) {
-      if (!aliveIds.has(id)) {
-        this.scene.remove(entry.mesh);
-        this.activeProjectiles.delete(id);
+  _syncProjectiles(projectiles, dt) {
+    const aliveIds = new Set();
+    for (const p of projectiles) {
+      aliveIds.add(p.id);
+      let vis = this.activeProjectiles.get(p.id);
+      if (!vis) {
+        const pMeta = this.metrics.projectiles[p.type] || DEFAULT_PROJ_METRICS.easter_egg;
+        const tex = this.projTextures.get(p.type) || this.projTextures.get('easter_egg') || null;
+        const baseH = pMeta.baseSize || 0.65;
+        const baseW = baseH * (pMeta.aspect || 1.0);
+        const geo = new THREE.PlaneGeometry(baseW, baseH);
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex,
+          color: p.type === 'pot_anvil' ? '#94a3b8' : '#ffffff',
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = 28;
+        this.projRoot.add(mesh);
+        vis = { mesh, type: p.type, spin: 0 };
+        this.activeProjectiles.set(p.id, vis);
+      }
+
+      vis.mesh.position.set(p.x, p.y, 0.24);
+      if (p.type === 'heart_arrow') {
+        const ang = Math.atan2(p.vy || 0, p.vx || 1);
+        vis.mesh.rotation.z = ang;
+      } else {
+        vis.spin += dt * ((p.vx || 1) >= 0 ? -9.5 : 9.5);
+        vis.mesh.rotation.z = vis.spin;
       }
     }
 
-    for (const p of simProjectiles) {
-      let entry = this.activeProjectiles.get(p.id);
-      if (!entry) {
-        const cached = this.projectileCache.get(p.type);
-        let mesh;
-        if (cached) {
-          mesh = cached.scene.clone(true);
-        } else {
-          const mat = new THREE.MeshStandardMaterial({
-            color: p.vfxHex || '#F59E0B',
-            emissive: p.vfxHex || '#F59E0B',
-            emissiveIntensity: 0.45,
-            roughness: 0.3,
-            metalness: 0.5,
-          });
-          mesh = new THREE.Mesh(new THREE.OctahedronGeometry(p.radius || 0.28, 1), mat);
-        }
-        this.scene.add(mesh);
-        entry = { mesh, type: p.type };
-        this.activeProjectiles.set(p.id, entry);
-      }
-
-      entry.mesh.position.set(p.x, p.y, 0);
-      if (p.type === 'heart_arrow') {
-        entry.mesh.rotation.order = 'YXZ';
-        entry.mesh.rotation.y = p.vx >= 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-        entry.mesh.rotation.x = Math.atan2(p.vy, Math.max(0.01, Math.abs(p.vx)));
-        entry.mesh.rotation.z = 0;
-      } else if (p.type === 'gold_coin') {
-        entry.mesh.rotation.y += dt * 16.0;
-        entry.mesh.rotation.z += dt * 6.0;
-      } else if (p.type === 'pot_anvil') {
-        entry.mesh.rotation.y += dt * 3.5;
-      } else {
-        entry.mesh.rotation.z -= dt * 9.0 * (p.vx >= 0 ? 1 : -1);
-        entry.mesh.rotation.y += dt * 4.0;
+    for (const [id, vis] of this.activeProjectiles.entries()) {
+      if (!aliveIds.has(id)) {
+        this.projRoot.remove(vis.mesh);
+        vis.mesh.geometry.dispose();
+        vis.mesh.material.dispose();
+        this.activeProjectiles.delete(id);
       }
     }
   }

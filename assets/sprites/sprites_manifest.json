@@ -1,0 +1,256 @@
+{
+  "fighters": {
+    "santa": {
+      "idle": {
+        "w": 425,
+        "h": 401,
+        "aspect": 1.0599,
+        "cxRatio": 0.5341,
+        "footYRatio": 0.9825,
+        "path": "./assets/sprites/fighters/santa/idle.webp",
+        "outW": 425,
+        "outH": 401
+      },
+      "run": {
+        "w": 343,
+        "h": 443,
+        "aspect": 0.7743,
+        "cxRatio": 0.5656,
+        "footYRatio": 0.9842,
+        "path": "./assets/sprites/fighters/santa/run.webp",
+        "outW": 343,
+        "outH": 443
+      },
+      "attack": {
+        "w": 425,
+        "h": 391,
+        "aspect": 1.087,
+        "cxRatio": 0.3741,
+        "footYRatio": 0.9821,
+        "path": "./assets/sprites/fighters/santa/attack.webp",
+        "outW": 425,
+        "outH": 391
+      },
+      "hitstun": {
+        "w": 447,
+        "h": 391,
+        "aspect": 1.1432,
+        "cxRatio": 0.5772,
+        "footYRatio": 0.9821,
+        "path": "./assets/sprites/fighters/santa/hitstun.webp",
+        "outW": 447,
+        "outH": 391
+      }
+    },
+    "bunny": {
+      "idle": {
+        "w": 314,
+        "h": 464,
+        "aspect": 0.6767,
+        "cxRatio": 0.5096,
+        "footYRatio": 0.9849,
+        "path": "./assets/sprites/fighters/bunny/idle.webp",
+        "outW": 314,
+        "outH": 464
+      },
+      "run": {
+        "w": 395,
+        "h": 435,
+        "aspect": 0.908,
+        "cxRatio": 0.4557,
+        "footYRatio": 0.9839,
+        "path": "./assets/sprites/fighters/bunny/run.webp",
+        "outW": 395,
+        "outH": 435
+      },
+      "attack": {
+        "w": 430,
+        "h": 422,
+        "aspect": 1.019,
+        "cxRatio": 0.4512,
+        "footYRatio": 0.9834,
+        "path": "./assets/sprites/fighters/bunny/attack.webp",
+        "outW": 430,
+        "outH": 422
+      },
+      "hitstun": {
+        "w": 424,
+        "h": 422,
+        "aspect": 1.0047,
+        "cxRatio": 0.5495,
+        "footYRatio": 0.9834,
+        "path": "./assets/sprites/fighters/bunny/hitstun.webp",
+        "outW": 424,
+        "outH": 422
+      }
+    },
+    "leprechaun": {
+      "idle": {
+        "w": 374,
+        "h": 426,
+        "aspect": 0.8779,
+        "cxRatio": 0.5107,
+        "footYRatio": 0.9836,
+        "path": "./assets/sprites/fighters/leprechaun/idle.webp",
+        "outW": 374,
+        "outH": 426
+      },
+      "run": {
+        "w": 386,
+        "h": 410,
+        "aspect": 0.9415,
+        "cxRatio": 0.4896,
+        "footYRatio": 0.9829,
+        "path": "./assets/sprites/fighters/leprechaun/run.webp",
+        "outW": 386,
+        "outH": 410
+      },
+      "attack": {
+        "w": 421,
+        "h": 449,
+        "aspect": 0.9376,
+        "cxRatio": 0.4537,
+        "footYRatio": 0.9844,
+        "path": "./assets/sprites/fighters/leprechaun/attack.webp",
+        "outW": 421,
+        "outH": 449
+      },
+      "hitstun": {
+        "w": 430,
+        "h": 454,
+        "aspect": 0.9471,
+        "cxRatio": 0.4791,
+        "footYRatio": 0.9846,
+        "path": "./assets/sprites/fighters/leprechaun/hitstun.webp",
+        "outW": 430,
+        "outH": 454
+      }
+    },
+    "cupid": {
+      "idle": {
+        "w": 401,
+        "h": 434,
+        "aspect": 0.924,
+        "cxRatio": 0.5062,
+        "footYRatio": 0.9839,
+        "path": "./assets/sprites/fighters/cupid/idle.webp",
+        "outW": 401,
+        "outH": 434
+      },
+      "run": {
+        "w": 402,
+        "h": 457,
+        "aspect": 0.8796,
+        "cxRatio": 0.5,
+        "footYRatio": 0.9847,
+        "path": "./assets/sprites/fighters/cupid/run.webp",
+        "outW": 402,
+        "outH": 457
+      },
+      "attack": {
+        "w": 425,
+        "h": 477,
+        "aspect": 0.891,
+        "cxRatio": 0.4541,
+        "footYRatio": 0.9853,
+        "path": "./assets/sprites/fighters/cupid/attack.webp",
+        "outW": 425,
+        "outH": 477
+      },
+      "hitstun": {
+        "w": 414,
+        "h": 430,
+        "aspect": 0.9628,
+        "cxRatio": 0.5435,
+        "footYRatio": 0.9837,
+        "path": "./assets/sprites/fighters/cupid/hitstun.webp",
+        "outW": 414,
+        "outH": 430
+      }
+    }
+  },
+  "arenas": {
+    "north_pole": {
+      "deck": {
+        "path": "./assets/sprites/arenas/north_pole/deck.webp",
+        "w": 1170,
+        "h": 248,
+        "aspect": 4.7177,
+        "walkTopRatio": 0.0282
+      },
+      "platform": {
+        "path": "./assets/sprites/arenas/north_pole/platform.webp",
+        "w": 640,
+        "h": 223,
+        "aspect": 2.87,
+        "walkTopRatio": 0.0303
+      }
+    },
+    "emerald_cliffs": {
+      "deck": {
+        "path": "./assets/sprites/arenas/emerald_cliffs/deck.webp",
+        "w": 1217,
+        "h": 486,
+        "aspect": 2.5041,
+        "walkTopRatio": 0.2654
+      },
+      "platform": {
+        "path": "./assets/sprites/arenas/emerald_cliffs/platform.webp",
+        "w": 640,
+        "h": 124,
+        "aspect": 5.1613,
+        "walkTopRatio": 0.0625
+      }
+    },
+    "cottontail_orchard": {
+      "deck": {
+        "path": "./assets/sprites/arenas/cottontail_orchard/deck.webp",
+        "w": 1208,
+        "h": 405,
+        "aspect": 2.9827,
+        "walkTopRatio": 0.2099
+      },
+      "platform": {
+        "path": "./assets/sprites/arenas/cottontail_orchard/platform.webp",
+        "w": 612,
+        "h": 191,
+        "aspect": 3.2042,
+        "walkTopRatio": 0.0524
+      }
+    },
+    "valentine_sanctuary": {
+      "deck": {
+        "path": "./assets/sprites/arenas/valentine_sanctuary/deck.webp",
+        "w": 1092,
+        "h": 329,
+        "aspect": 3.3191,
+        "walkTopRatio": 0.0122
+      },
+      "platform": {
+        "path": "./assets/sprites/arenas/valentine_sanctuary/platform.webp",
+        "w": 640,
+        "h": 126,
+        "aspect": 5.0794,
+        "walkTopRatio": 0.028
+      }
+    }
+  },
+  "projectiles": {
+    "present_bomb": {
+      "path": "./assets/sprites/projectiles/present_bomb.webp",
+      "aspect": 0.7695
+    },
+    "easter_egg": {
+      "path": "./assets/sprites/projectiles/easter_egg.webp",
+      "aspect": 0.7695
+    },
+    "gold_coin": {
+      "path": "./assets/sprites/projectiles/gold_coin.webp",
+      "aspect": 0.9805
+    },
+    "heart_arrow": {
+      "path": "./assets/sprites/projectiles/heart_arrow.webp",
+      "aspect": 3.7101
+    }
+  }
+}
