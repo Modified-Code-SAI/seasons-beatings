@@ -166,6 +166,7 @@ const hud = createGameHUD({
   onVolumeChange: (vol01) => audioStudio.setMasterVolume(vol01),
   onCycleMood: () => {
     const nextMood = sceneDirector.cycleMood();
+    stageManager.setMoodTint(nextMood);
     const stg = STAGES[stageManager.getCurrentStageId()] || STAGES.north_pole;
     hud.setStageLabel(stg.name, nextMood);
   },
@@ -183,8 +184,11 @@ const hud = createGameHUD({
       roomManager.disconnect();
       hud.setOnlineBadge(false);
     }
+    inputController.clearTouchBits();
+    hud.setTouchControlsVisible(false);
     startAttractBrawl();
   },
+  onTouchBit: (bit, active) => inputController.setTouchBit(bit, active),
 });
 
 function switchStageAndMood(stageId, overrideMood = null) {
@@ -192,6 +196,7 @@ function switchStageAndMood(stageId, overrideMood = null) {
   stageManager.loadStage(safeStage);
   const mood = overrideMood || STAGES[safeStage].mood || 'aurora_twilight';
   sceneDirector.setMood(mood);
+  stageManager.setMoodTint(mood);
   hud.setStageLabel(STAGES[safeStage].name, mood);
 }
 
@@ -273,6 +278,7 @@ function startLocalMatch(opts) {
   fighterVisuals.syncRoster(simState.fighters);
   hud.hideAllMenus();
   hud.setOnlineBadge(false);
+  hud.setTouchControlsVisible(true);
   hud.showBanner('BRAWL!', 1000, '#fbbf24');
   audioStudio.setMusicIntensity(0.72);
 }
@@ -304,6 +310,7 @@ function startOnlineRollbackMatch(matchConfig) {
   fighterVisuals.syncRoster(simState.fighters);
   hud.hideAllMenus();
   hud.setOnlineBadge(true, `ROOM ${matchConfig.roomCode} · P${roomManager.localSlot + 1} · ROLLBACK`);
+  hud.setTouchControlsVisible(true);
   hud.showBanner('ONLINE BRAWL!', 1100, '#34d399');
   audioStudio.setMusicIntensity(0.8);
 }
@@ -355,6 +362,8 @@ function handleCombatEvents(events) {
       case 'victory': {
         if (sessionMode !== 'attract' && !victoryShown) {
           victoryShown = true;
+          inputController.clearTouchBits();
+          hud.setTouchControlsVisible(false);
           hud.showBanner('GAME!', 1100, '#fbbf24');
           setTimeout(() => {
             if (simState && simState.finished && sessionMode !== 'attract') {
@@ -412,6 +421,7 @@ window.addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (e.code === 'KeyT') {
     const nextMood = sceneDirector.cycleMood();
+    stageManager.setMoodTint(nextMood);
     const stg = STAGES[stageManager.getCurrentStageId()] || STAGES.north_pole;
     hud.setStageLabel(stg.name, nextMood);
   }
@@ -427,6 +437,7 @@ function setupLookDevScene(presetId) {
 
   if (!presetId || presetId === 'gameplay') {
     lookDevFrozen = false;
+    stageManager.setLookDevStudio(false);
     if (cardsEl) cardsEl.style.display = 'flex';
     if (topEl) topEl.style.display = 'flex';
     if (radarsEl) radarsEl.style.display = 'block';
@@ -437,9 +448,12 @@ function setupLookDevScene(presetId) {
 
   sessionMode = 'lookdev';
   hud.hideAllMenus();
+  hud.setTouchControlsVisible(false);
+  document.getElementById('sb-banner')?.classList.remove('show');
 
   if (presetId === 'overall_gameplay') {
-    // Match Plate 1: 4 holiday fighters mid-clash on North Pole Rooftop with Smash HUD visible!
+    // Match Plate 1: 4 holiday fighters mid-clash on North Pole Rooftop with Pixar Smash Portrait HUD!
+    stageManager.setLookDevStudio(false);
     switchStageAndMood('north_pole', 'aurora_twilight');
     if (cardsEl) cardsEl.style.display = 'flex';
     if (topEl) topEl.style.display = 'flex';
@@ -457,31 +471,34 @@ function setupLookDevScene(presetId) {
       ],
     });
     const [santa, bunny, lep, cupid] = simState.fighters;
-    santa.x = -1.65; santa.y = 0.0; santa.prevX = santa.x; santa.prevY = santa.y; santa.facing = 1; santa.snapOrientation = true; santa.percent = 42; santa.clip = 'Attack_Heavy'; santa.state = 'attack';
-    bunny.x = 1.65; bunny.y = 0.95; bunny.prevX = bunny.x; bunny.prevY = bunny.y; bunny.facing = -1; bunny.snapOrientation = true; bunny.grounded = false; bunny.percent = 88; bunny.clip = 'Special_Dash'; bunny.state = 'attack';
-    lep.x = -4.3; lep.y = 2.55; lep.prevX = lep.x; lep.prevY = lep.y; lep.facing = 1; lep.snapOrientation = true; lep.percent = 15; lep.clip = 'Special_Cast'; lep.state = 'attack';
-    cupid.x = 4.35; cupid.y = 3.25; cupid.prevX = cupid.x; cupid.prevY = cupid.y; cupid.facing = -1; cupid.snapOrientation = true; cupid.grounded = false; cupid.percent = 64; cupid.clip = 'Special_Cast'; cupid.state = 'attack';
+    santa.x = -1.45; santa.y = 0.0; santa.prevX = santa.x; santa.prevY = santa.y; santa.facing = 1; santa.snapOrientation = true; santa.percent = 42; santa.clip = 'Attack_Heavy'; santa.state = 'attack';
+    bunny.x = 1.45; bunny.y = 0.72; bunny.prevX = bunny.x; bunny.prevY = bunny.y; bunny.facing = -1; bunny.snapOrientation = true; bunny.grounded = false; bunny.percent = 88; bunny.clip = 'Special_Dash'; bunny.state = 'attack';
+    lep.x = -4.25; lep.y = 2.55; lep.prevX = lep.x; lep.prevY = lep.y; lep.facing = 1; lep.snapOrientation = true; lep.percent = 15; lep.clip = 'Special_Cast'; lep.state = 'attack';
+    cupid.x = 4.25; cupid.y = 2.95; cupid.prevX = cupid.x; cupid.prevY = cupid.y; cupid.facing = -1; cupid.snapOrientation = true; cupid.grounded = false; cupid.percent = 64; cupid.clip = 'Special_Cast'; cupid.state = 'attack';
     simState.projectiles = [
       { id: 901, type: 'gold_coin', x: -2.4, y: 3.1, vx: 6, vy: 1, radius: 0.22, vfxHex: '#FACC15' },
-      { id: 902, type: 'heart_arrow', x: 2.9, y: 3.55, vx: -12, vy: -1.2, radius: 0.22, vfxHex: '#F472B6' },
+      { id: 902, type: 'heart_arrow', x: 2.9, y: 3.35, vx: -12, vy: -1.2, radius: 0.22, vfxHex: '#F472B6' },
     ];
     syncFighterVfxPalettes(simState);
     fighterVisuals.syncRoster(simState.fighters);
     fighterVisuals.update(0.24, simState, 1.0);
     vfxDirector.processEvents([
-      { type: 'move_swing', slot: 0, fighterId: 'santa', pos: { x: -0.35, y: 1.15, z: 0.25 }, originPos: { x: -1.1, y: 1.05, z: 0.2 }, facing: 1, slashRadius: 2.35, vfxHex: '#E11D48', secondaryHex: '#7DD3FC' },
-      { type: 'hit', attackerSlot: 0, victimSlot: 1, damage: 16, pos: { x: 0.15, y: 1.25, z: 0.35 }, vfxHex: '#F59E0B', isKillBlow: false },
-      { type: 'projectile_spawn', projectileType: 'gold_coin', pos: { x: -3.4, y: 3.2, z: 0.1 }, vfxHex: '#FACC15' },
-      { type: 'projectile_spawn', projectileType: 'heart_arrow', pos: { x: 3.4, y: 3.7, z: 0.1 }, vfxHex: '#F472B6' },
+      { type: 'move_swing', slot: 0, fighterId: 'santa', pos: { x: 0.05, y: 1.15, z: 0.25 }, originPos: { x: -0.42, y: 1.12, z: 0.2 }, facing: 1, slashRadius: 1.32, vfxHex: '#E11D48', secondaryHex: '#7DD3FC' },
+      { type: 'hit', attackerSlot: 0, victimSlot: 1, damage: 16, pos: { x: 0.28, y: 1.25, z: 0.35 }, vfxHex: '#F59E0B', isKillBlow: false },
+      { type: 'projectile_spawn', projectileType: 'gold_coin', pos: { x: -3.2, y: 3.2, z: 0.1 }, vfxHex: '#FACC15' },
+      { type: 'projectile_spawn', projectileType: 'heart_arrow', pos: { x: 3.3, y: 3.45, z: 0.1 }, vfxHex: '#F472B6' },
     ], simState);
     vfxDirector.update(0.05, simState);
     hud.updateMatchHUD(simState, sceneDirector.camera);
     lookDevFrozen = true;
-    return sceneDirector.setLookDevCamera('overall_gameplay');
+    const camRes = sceneDirector.setLookDevCamera('overall_gameplay');
+    stageManager.update(0.016, simState, elapsedSec, sceneDirector.camera);
+    return camRes;
   }
 
   if (presetId === 'environment_vista') {
     // Match Plate 2: Wide North Pole Rooftop Workshop diorama without HUD clutter
+    stageManager.setLookDevStudio(false);
     switchStageAndMood('north_pole', 'aurora_twilight');
     if (cardsEl) cardsEl.style.display = 'none';
     if (topEl) topEl.style.display = 'none';
@@ -492,11 +509,14 @@ function setupLookDevScene(presetId) {
       fighterVisuals.update(0.016, simState, 1.0);
     }
     lookDevFrozen = true;
-    return sceneDirector.setLookDevCamera('environment_vista');
+    const camRes = sceneDirector.setLookDevCamera('environment_vista');
+    stageManager.update(0.016, simState, elapsedSec, sceneDirector.camera);
+    return camRes;
   }
 
   if (presetId === 'environment_detail') {
     // Match Plate 3: Sunlit Golden-Hour Emerald Pot-o'-Gold Cliffs close/mid detail (puddles, braziers, rainbow)
+    stageManager.setLookDevStudio(false);
     switchStageAndMood('emerald_cliffs', 'golden_hour');
     if (cardsEl) cardsEl.style.display = 'none';
     if (topEl) topEl.style.display = 'none';
@@ -507,12 +527,15 @@ function setupLookDevScene(presetId) {
       fighterVisuals.update(0.016, simState, 1.0);
     }
     lookDevFrozen = true;
-    return sceneDirector.setLookDevCamera('environment_detail');
+    const camRes = sceneDirector.setLookDevCamera('environment_detail');
+    stageManager.update(0.016, simState, elapsedSec, sceneDirector.camera);
+    return camRes;
   }
 
   if (presetId === 'character_hero') {
-    // Match Plate 4: Crisp Hero close-up of St. Nick (Santa Claus) with Candy-Cane Warhammer
-    switchStageAndMood('north_pole', 'storm_noir');
+    // Match Plate 4: Rich Pixar Dark-Slate Studio Hero close-up of St. Nick with Candy-Cane Warhammer!
+    switchStageAndMood('north_pole', 'aurora_twilight');
+    stageManager.setLookDevStudio(true);
     if (cardsEl) cardsEl.style.display = 'none';
     if (topEl) topEl.style.display = 'none';
     if (radarsEl) radarsEl.style.display = 'none';
@@ -536,8 +559,9 @@ function setupLookDevScene(presetId) {
   }
 
   if (presetId === 'character_action_roster') {
-    // Match Plate 5: Dark-slate dramatic studio showcase of Hopper, Finnegan & Eros with crisp non-obscuring VFX!
-    switchStageAndMood('north_pole', 'storm_noir');
+    // Match Plate 5: Rich Pixar Dark-Slate Studio showcase of Hopper, Finnegan & Eros with signature elemental VFX!
+    switchStageAndMood('north_pole', 'aurora_twilight');
+    stageManager.setLookDevStudio(true);
     if (cardsEl) cardsEl.style.display = 'none';
     if (topEl) topEl.style.display = 'none';
     if (radarsEl) radarsEl.style.display = 'none';
@@ -553,29 +577,32 @@ function setupLookDevScene(presetId) {
       ],
     });
     const [bunny, lep, cupid] = simState.fighters;
-    bunny.x = -1.95; bunny.y = 0.0; bunny.prevX = bunny.x; bunny.prevY = bunny.y; bunny.facing = 1; bunny.heroFaceCamera = true; bunny.snapOrientation = true; bunny.clip = 'Special_Dash';
-    lep.x = 0.0; lep.y = 0.0; lep.prevX = lep.x; lep.prevY = lep.y; lep.facing = 1; lep.heroFaceCamera = true; lep.snapOrientation = true; lep.clip = 'Attack_Jab';
-    cupid.x = 1.95; cupid.y = 0.0; cupid.prevX = cupid.x; cupid.prevY = cupid.y; cupid.facing = -1; cupid.heroFaceCamera = true; cupid.snapOrientation = true; cupid.clip = 'Special_Cast';
+    bunny.x = -1.38; bunny.y = 0.06; bunny.prevX = bunny.x; bunny.prevY = bunny.y; bunny.facing = 1; bunny.heroFaceCamera = true; bunny.snapOrientation = true; bunny.clip = 'Run';
+    lep.x = -0.04; lep.y = 0.0; lep.prevX = lep.x; lep.prevY = lep.y; lep.facing = 1; lep.heroFaceCamera = true; lep.snapOrientation = true; lep.clip = 'Idle';
+    // Match Plate 5 LEFT: Eros opens 3/4 toward camera with wings spread, aiming gilded bow & nocked heart-arrow right!
+    cupid.x = 1.24; cupid.y = 0.0; cupid.prevX = cupid.x; cupid.prevY = cupid.y; cupid.facing = 1; cupid.customYaw = -2.24; cupid.hideFeetRing = true; cupid.snapOrientation = true; cupid.clip = 'Special_Cast';
+    // Only Hopper's pitched Egg & Finnegan's spinning Gold Coin float mid-air (Cupid draws his nocked bow arrow!)
     simState.projectiles = [
-      { id: 910, type: 'easter_egg', x: -1.15, y: 1.55, vx: 6, vy: 2, radius: 0.24, vfxHex: '#38BDF8' },
-      { id: 911, type: 'gold_coin', x: 0.72, y: 1.38, vx: 5, vy: 1, radius: 0.22, vfxHex: '#FACC15' },
-      { id: 912, type: 'heart_arrow', x: 1.15, y: 1.28, vx: -10, vy: 0, radius: 0.22, vfxHex: '#F472B6' },
+      { id: 910, type: 'easter_egg', x: -0.76, y: 1.44, vx: 6, vy: 2, radius: 0.24, vfxHex: '#38BDF8' },
+      { id: 911, type: 'gold_coin', x: 0.56, y: 0.96, vx: 5, vy: 1, radius: 0.18, vfxHex: '#FACC15' },
     ];
     syncFighterVfxPalettes(simState);
     fighterVisuals.syncRoster(simState.fighters);
-    fighterVisuals.update(0.18, simState, 1.0);
-    vfxDirector.processEvents([
-      { type: 'move_swing', slot: 0, fighterId: 'bunny', pos: { x: -2.0, y: 0.45, z: -0.15 }, originPos: { x: -2.0, y: 0.4, z: -0.15 }, facing: 1, slashRadius: 1.55, vfxHex: '#38BDF8', secondaryHex: '#F59E0B' },
-      { type: 'move_swing', slot: 1, fighterId: 'leprechaun', pos: { x: 0.1, y: 0.75, z: -0.15 }, originPos: { x: 0.0, y: 0.75, z: -0.15 }, facing: 1, slashRadius: 1.65, vfxHex: '#10B981', secondaryHex: '#FACC15' },
-      { type: 'move_swing', slot: 2, fighterId: 'cupid', pos: { x: 1.85, y: 1.0, z: -0.15 }, originPos: { x: 1.95, y: 1.0, z: -0.15 }, facing: -1, slashRadius: 1.55, vfxHex: '#F472B6', secondaryHex: '#FBBF24' },
-    ], simState);
-    vfxDirector.update(0.04, simState);
+    fighterVisuals.update(0.38, simState, 1.0);
+    // Signature Plate-5 Elemental VFX: Finnegan's rainbow-coin swirl, Hopper's crisp confetti, Cupid's arrow-tip sparkle!
+    vfxDirector.spawnRosterSignatureVfx({
+      bunnyPos: { x: -1.38, y: 0.04, z: 0.0 },
+      lepPos: { x: -0.04, y: 0.0, z: 0.0 },
+      cupidBowPos: { x: 1.72, y: 1.24, z: 0.52 },
+    });
+    vfxDirector.update(0.05, simState);
     lookDevFrozen = true;
     return sceneDirector.setLookDevCamera('character_action_roster', { x: 0, y: 0, z: 0 });
   }
 
   if (presetId === 'daytime_combat') {
     // Bright sunlit daytime slash-VFX non-clipping audit (Cottontail Orchard / high_fantasy_day)
+    stageManager.setLookDevStudio(false);
     switchStageAndMood('cottontail_orchard', 'high_fantasy_day');
     if (cardsEl) cardsEl.style.display = 'flex';
     if (topEl) topEl.style.display = 'flex';
@@ -595,15 +622,17 @@ function setupLookDevScene(presetId) {
     bunny.x = 1.45; bunny.y = 0.65; bunny.prevX = bunny.x; bunny.prevY = bunny.y; bunny.facing = -1; bunny.snapOrientation = true; bunny.grounded = false; bunny.percent = 76; bunny.clip = 'Special_Dash';
     syncFighterVfxPalettes(simState);
     fighterVisuals.syncRoster(simState.fighters);
-    fighterVisuals.update(0.22, simState, 1.0);
+    fighterVisuals.update(0.46, simState, 1.0);
     vfxDirector.processEvents([
-      { type: 'move_swing', slot: 0, fighterId: 'santa', pos: { x: -0.25, y: 1.15, z: 0.25 }, originPos: { x: -0.95, y: 1.05, z: 0.2 }, facing: 1, slashRadius: 2.35, vfxHex: '#E11D48', secondaryHex: '#7DD3FC' },
-      { type: 'move_swing', slot: 1, fighterId: 'bunny', pos: { x: 0.55, y: 1.1, z: 0.25 }, originPos: { x: 1.15, y: 1.05, z: 0.2 }, facing: -1, slashRadius: 1.95, vfxHex: '#38BDF8', secondaryHex: '#F59E0B' },
+      { type: 'move_swing', slot: 0, fighterId: 'santa', pos: { x: -0.25, y: 1.15, z: 0.25 }, originPos: { x: -0.95, y: 1.05, z: 0.2 }, facing: 1, slashRadius: 1.35, vfxHex: '#E11D48', secondaryHex: '#7DD3FC' },
+      { type: 'move_swing', slot: 1, fighterId: 'bunny', pos: { x: 0.55, y: 1.1, z: 0.25 }, originPos: { x: 1.15, y: 1.05, z: 0.2 }, facing: -1, slashRadius: 1.15, vfxHex: '#38BDF8', secondaryHex: '#F59E0B' },
     ], simState);
     vfxDirector.update(0.05, simState);
     hud.updateMatchHUD(simState, sceneDirector.camera);
     lookDevFrozen = true;
-    return sceneDirector.setLookDevCamera('overall_gameplay');
+    const camRes = sceneDirector.setLookDevCamera('overall_gameplay');
+    stageManager.update(0.016, simState, elapsedSec, sceneDirector.camera);
+    return camRes;
   }
 
   return sceneDirector.setLookDevCamera(presetId);
@@ -666,6 +695,7 @@ window.__GAME_DEBUG__ = {
   setStage: (stageId) => switchStageAndMood(stageId),
   setMood: (moodName) => {
     sceneDirector.setMood(moodName);
+    stageManager.setMoodTint(moodName);
     const stg = STAGES[stageManager.getCurrentStageId()] || STAGES.north_pole;
     hud.setStageLabel(stg.name, moodName);
     return sceneDirector.getCurrentMood();
@@ -694,9 +724,9 @@ function animate(nowMs) {
 
   if (simState) {
     fighterVisuals.update(lookDevFrozen ? 0.0 : rawDt, simState, lookDevFrozen ? 1.0 : alpha);
-    stageManager.update(rawDt, simState, elapsedSec);
-    vfxDirector.update(lookDevFrozen ? 0.0 : rawDt, simState);
     sceneDirector.updateCamera(simState.fighters, rawDt, simState.stageId);
+    stageManager.update(rawDt, simState, elapsedSec, sceneDirector.camera);
+    vfxDirector.update(lookDevFrozen ? 0.0 : rawDt, simState);
     audioStudio.updateListener(sceneDirector.camera.position);
     if (!lookDevFrozen) {
       hud.updateMatchHUD(simState, sceneDirector.camera);
@@ -722,10 +752,10 @@ function animate(nowMs) {
   }
 }
 
-// 8. Boot Sequence: Preload Draco .glb Models -> Launch Attract Brawl -> Auto-Join ?room=XXXX if present!
+// 8. Boot Sequence: Preload Sculpted Draco .glb Fighters, Stages & Backdrops -> Launch Attract Brawl!
 async function boot() {
   switchStageAndMood('north_pole');
-  await fighterVisuals.preloadAll();
+  await Promise.all([fighterVisuals.preloadAll(), stageManager.preloadAll()]);
   startAttractBrawl('north_pole');
 
   // Seamless Share-a-Link Online Room Auto-Join (`?room=NOEL`)!

@@ -1,6 +1,6 @@
 {
   "active": false,
-  "max_passes": 4,
+  "max_passes": 8,
   "visual_greenlight_required": true,
   "preproduction_research_complete": true,
   "concept_gallery_generated": true,
@@ -19,7 +19,7 @@
   "audio_events_count": 42524,
   "console_errors": 0,
   "reference_graphics_verified": true,
-  "reference_similarity_score": 0.694,
+  "reference_similarity_score": 0.838,
   "comparison_sheet_path": "C:\\Users\\austi\\.gemini\\antigravity\\Games\\Season's Beatings\\.agents\\qa_captures\\reference_vs_chrome_comparison.png",
   "visual_audio_audit_passed": true,
   "verified_reload_animation": true

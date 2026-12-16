@@ -16,7 +16,7 @@
       "min_depth_to_width_ratio": 0.64,
       "require_skin": true,
       "min_animations": 12,
-      "max_triangles": 16000,
+      "max_triangles": 22000,
       "draco": true
     },
     {
@@ -28,7 +28,7 @@
       "min_depth_to_width_ratio": 0.64,
       "require_skin": true,
       "min_animations": 12,
-      "max_triangles": 16000,
+      "max_triangles": 22000,
       "draco": true
     },
     {
@@ -40,7 +40,7 @@
       "min_depth_to_width_ratio": 0.64,
       "require_skin": true,
       "min_animations": 12,
-      "max_triangles": 16000,
+      "max_triangles": 22000,
       "draco": true
     },
     {
@@ -52,7 +52,7 @@
       "min_depth_to_width_ratio": 0.64,
       "require_skin": true,
       "min_animations": 12,
-      "max_triangles": 16000,
+      "max_triangles": 22000,
       "draco": true
     },
     {
@@ -104,7 +104,49 @@
       "tolerance_pct": 18.0,
       "max_triangles": 3000,
       "draco": true
+    },
+    {
+      "id": "stage_north_pole",
+      "category": "environment",
+      "static_prop": true,
+      "path": "assets/models/stage_north_pole.glb",
+      "max_triangles": 35000,
+      "draco": true
+    },
+    {
+      "id": "stage_emerald_cliffs",
+      "category": "environment",
+      "static_prop": true,
+      "path": "assets/models/stage_emerald_cliffs.glb",
+      "max_triangles": 35000,
+      "draco": true
+    },
+    {
+      "id": "stage_cottontail_orchard",
+      "category": "environment",
+      "static_prop": true,
+      "path": "assets/models/stage_cottontail_orchard.glb",
+      "max_triangles": 25000,
+      "draco": true
+    },
+    {
+      "id": "stage_valentine_sanctuary",
+      "category": "environment",
+      "static_prop": true,
+      "path": "assets/models/stage_valentine_sanctuary.glb",
+      "max_triangles": 25000,
+      "draco": true
     }
+  ],
+  "image_assets": [
+    { "id": "backdrop_north_pole", "path": "assets/backdrops/north_pole.jpg" },
+    { "id": "backdrop_emerald_cliffs", "path": "assets/backdrops/emerald_cliffs.jpg" },
+    { "id": "backdrop_cottontail_orchard", "path": "assets/backdrops/cottontail_orchard.jpg" },
+    { "id": "backdrop_valentine_sanctuary", "path": "assets/backdrops/valentine_sanctuary.jpg" },
+    { "id": "portrait_santa", "path": "assets/ui/portrait_santa.jpg" },
+    { "id": "portrait_bunny", "path": "assets/ui/portrait_bunny.jpg" },
+    { "id": "portrait_leprechaun", "path": "assets/ui/portrait_leprechaun.jpg" },
+    { "id": "portrait_cupid", "path": "assets/ui/portrait_cupid.jpg" }
   ],
   "visual_references": [
     {

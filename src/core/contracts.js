@@ -768,33 +768,33 @@ export const STAGE_IDS = Object.keys(STAGES);
 // ---------------------------------------------------------------------------
 export const LOOKDEV_CAMERA_PRESETS = {
   overall_gameplay: {
-    pos: { x: 0, y: 2.95, z: 16.4 },
-    look: { x: 0, y: 1.95, z: 0 },
-    fov: 40,
-    stageId: 'north_pole',
-  },
-  environment_vista: {
-    pos: { x: -2.4, y: 4.8, z: 19.8 },
-    look: { x: 0.4, y: 1.9, z: -1.5 },
-    fov: 43,
-    stageId: 'north_pole',
-  },
-  environment_detail: {
-    pos: { x: 0.0, y: 4.3, z: 13.8 },
-    look: { x: 0.0, y: 0.9, z: -0.6 },
-    fov: 42,
-    stageId: 'emerald_cliffs',
-  },
-  character_hero: {
-    pos: { x: 0.72, y: 1.08, z: 3.15 },
-    look: { x: 0.0, y: 0.96, z: 0.0 },
+    pos: { x: 0, y: 2.38, z: 12.6 },
+    look: { x: 0, y: 1.58, z: 0 },
     fov: 38,
     stageId: 'north_pole',
   },
+  environment_vista: {
+    pos: { x: -3.4, y: 5.0, z: 16.4 },
+    look: { x: 0.15, y: 1.05, z: -0.5 },
+    fov: 41,
+    stageId: 'north_pole',
+  },
+  environment_detail: {
+    pos: { x: 0.0, y: 4.55, z: 13.9 },
+    look: { x: 0.0, y: 0.55, z: -0.4 },
+    fov: 41,
+    stageId: 'emerald_cliffs',
+  },
+  character_hero: {
+    pos: { x: 0.58, y: 1.00, z: 2.94 },
+    look: { x: 0.0, y: 0.94, z: 0.0 },
+    fov: 37,
+    stageId: 'north_pole',
+  },
   character_action_roster: {
-    pos: { x: 0.0, y: 1.55, z: 6.8 },
-    look: { x: 0.0, y: 0.96, z: 0.0 },
-    fov: 40,
+    pos: { x: 0.0, y: 1.02, z: 4.18 },
+    look: { x: 0.0, y: 0.90, z: 0.0 },
+    fov: 37,
     stageId: 'north_pole',
   },
 };

@@ -21,6 +21,7 @@ from build_bunny import build_bunny  # noqa: E402
 from build_leprechaun import build_leprechaun  # noqa: E402
 from build_cupid import build_cupid  # noqa: E402
 from build_projectiles import build_all_projectiles  # noqa: E402
+from build_stages import build_all_stages  # noqa: E402
 import char_kit as ck  # noqa: E402
 
 
@@ -44,6 +45,10 @@ def main():
     print("\n>>> Forging 5 Sculpted 3D Projectiles ...")
     proj_results = build_all_projectiles(dump_qa=True)
     results.extend(proj_results)
+
+    print("\n>>> Forging 4 Sculpted 3D Holiday Stage Dioramas ...")
+    stage_results = build_all_stages()
+    results.extend(stage_results)
 
     summary_path = ck.TMP_DIR / "build_summary.json"
     summary_path.parent.mkdir(parents=True, exist_ok=True)

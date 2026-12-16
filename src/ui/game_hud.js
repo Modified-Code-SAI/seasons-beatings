@@ -3,7 +3,7 @@
  * Zero-Config Online Room Lobby (Shareable Link), Offscreen Radar Pips & Settings Drawer.
  */
 
-import { FIGHTERS, FIGHTER_IDS, STAGES, STAGE_IDS } from '../core/contracts.js';
+import { FIGHTERS, FIGHTER_IDS, STAGES, STAGE_IDS, INPUT_BITS } from '../core/contracts.js';
 
 const STORAGE_KEY = 'seasons_beatings_profile_v1';
 
@@ -42,6 +42,7 @@ export function createGameHUD({
   onCycleMood = () => {},
   onRematch = () => {},
   onReturnTitle = () => {},
+  onTouchBit = () => {},
 } = {}) {
   const profile = loadProfile();
   let selectedFighter = profile.favoriteFighter || 'santa';
@@ -60,20 +61,24 @@ export function createGameHUD({
     .sb-pill-btn { pointer-events:auto; cursor:pointer; transition:border-color 0.15s, background 0.15s; }
     .sb-pill-btn:hover { border-color:rgba(251,191,36,0.65); background:rgba(30,41,59,0.92); color:#fff; }
 
-    /* Bottom Smash-Style Percentage Cards (Matches Plate 1) */
-    .sb-cards { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); display:flex; gap:14px; align-items:flex-end; }
-    .sb-card { position:relative; width:196px; padding:10px 14px 9px; border-radius:14px; overflow:hidden; background:linear-gradient(165deg,rgba(15,23,42,0.92),rgba(9,13,24,0.88)); border:1.5px solid rgba(255,255,255,0.14); box-shadow:0 10px 26px rgba(0,0,0,0.52); transition:transform 0.08s ease; }
+    /* Bottom Smash-Style Percentage Cards (Matches Plate 1 Illustrated Portrait Medallions!) */
+    .sb-cards { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:16px; align-items:flex-end; }
+    .sb-card { position:relative; width:212px; padding:9px 14px 8px 12px; border-radius:14px; overflow:hidden; background:linear-gradient(155deg,rgba(22,30,48,0.94),rgba(10,15,28,0.92)); border:2px solid rgba(255,255,255,0.22); box-shadow:0 12px 28px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.22); transition:transform 0.08s ease; }
+    .sb-card::after { content:''; position:absolute; inset:0; background:linear-gradient(125deg,rgba(255,255,255,0.09) 0%,transparent 45%); pointer-events:none; }
     .sb-card.hit-shake { animation:sbCardShake 0.24s ease; }
     @keyframes sbCardShake { 0%{transform:translate(0,0) scale(1.06);} 25%{transform:translate(-5px,-3px);} 50%{transform:translate(5px,2px);} 75%{transform:translate(-3px,2px);} 100%{transform:translate(0,0) scale(1);} }
-    .sb-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .sb-badge { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:900; border:2px solid rgba(255,255,255,0.28); flex-shrink:0; }
-    .sb-pct { font-size:38px; font-weight:950; line-height:1; letter-spacing:-0.03em; font-style:italic; text-shadow:0 3px 12px rgba(0,0,0,0.85); }
-    .sb-pct small { font-size:20px; font-weight:800; margin-left:1px; }
-    .sb-card-foot { display:flex; align-items:center; justify-content:space-between; margin-top:6px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.09); }
-    .sb-name { font-size:11px; font-weight:800; letter-spacing:0.09em; text-transform:uppercase; color:#e2e8f0; }
-    .sb-stocks { display:flex; gap:5px; }
-    .sb-pip { width:10px; height:10px; border-radius:50%; background:#fbbf24; box-shadow:0 0 8px rgba(251,191,36,0.7); }
-    .sb-pip.lost { background:rgba(148,163,184,0.22); box-shadow:none; }
+    .sb-card-watermark { position:absolute; right:-8px; top:-6px; font-size:66px; opacity:0.09; pointer-events:none; line-height:1; filter:saturate(1.2); }
+    .sb-card-top { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .sb-portrait { width:56px; height:56px; border-radius:12px; overflow:hidden; border:2.5px solid #fbbf24; box-shadow:0 4px 14px rgba(0,0,0,0.65), inset 0 0 8px rgba(255,255,255,0.25); flex-shrink:0; background:#0f172a; }
+    .sb-portrait img { width:100%; height:100%; object-fit:cover; display:block; }
+    .sb-pct { font-size:44px; font-weight:950; line-height:0.95; letter-spacing:-0.04em; font-style:italic; text-shadow:0 4px 12px rgba(0,0,0,0.92), 0 0 16px rgba(0,0,0,0.55); -webkit-text-stroke:1.2px rgba(8,12,22,0.75); }
+    .sb-pct small { font-size:21px; font-weight:900; margin-left:1px; }
+    .sb-card-foot { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; margin-top:6px; padding-top:5px; border-top:1px solid rgba(255,255,255,0.14); }
+    .sb-name { font-size:11px; font-weight:900; letter-spacing:0.10em; text-transform:uppercase; color:#f1f5f9; text-shadow:0 1px 4px rgba(0,0,0,0.8); }
+    .sb-stocks { display:flex; gap:5px; align-items:center; }
+    .sb-pip { width:11px; height:11px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fef08a,#f59e0b 65%,#b45309); box-shadow:0 0 8px rgba(251,191,36,0.85); border:1px solid rgba(255,255,255,0.45); }
+    .sb-pip.lost { background:rgba(148,163,184,0.20); box-shadow:none; border-color:rgba(255,255,255,0.1); }
+    .sb-pick-portrait { width:34px; height:34px; border-radius:8px; object-fit:cover; border:1.5px solid rgba(255,255,255,0.35); flex-shrink:0; }
 
     /* Offscreen Radar Indicators */
     .sb-radar { position:fixed; width:44px; height:44px; border-radius:50%; border:2.5px solid #fff; background:rgba(15,23,42,0.88); display:none; align-items:center; justify-content:center; flex-direction:column; font-size:11px; font-weight:900; box-shadow:0 4px 16px rgba(0,0,0,0.65); transform:translate(-50%,-50%); }
@@ -108,19 +113,34 @@ export function createGameHUD({
     .sb-kill-flash { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle, rgba(255,255,255,0.0) 35%, rgba(225,29,72,0.55) 100%); opacity:0; transition:opacity 0.08s; z-index:22; }
     .sb-kill-flash.active { opacity:1; }
 
+    /* Mobile Touch Controls (auto-shown <= 720px during live matches) */
+    .sb-touch-pad { display:none; position:fixed; left:0; right:0; bottom:94px; padding:0 12px; justify-content:space-between; align-items:flex-end; pointer-events:none; z-index:28; }
+    .sb-touch-cluster { display:grid; gap:7px; pointer-events:auto; }
+    .sb-touch-dpad { grid-template-columns:repeat(3,44px); grid-template-rows:repeat(2,44px); }
+    .sb-touch-acts { grid-template-columns:repeat(2,50px); grid-template-rows:repeat(2,50px); }
+    .sb-tbtn { border-radius:50%; border:1.5px solid rgba(255,255,255,0.28); background:rgba(15,23,42,0.72); backdrop-filter:blur(8px); color:#f8fafc; font-weight:900; font-size:11px; letter-spacing:0.04em; display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; box-shadow:0 4px 12px rgba(0,0,0,0.45); }
+    .sb-tbtn:active, .sb-tbtn.down { background:rgba(245,158,11,0.55); border-color:#fbbf24; transform:scale(0.94); }
+    .sb-tbtn-atk { border-color:rgba(225,29,72,0.75); }
+    .sb-tbtn-spc { border-color:rgba(56,189,248,0.75); }
+    .sb-tbtn-smh { border-color:rgba(251,191,36,0.75); }
+
     /* Responsive Mobile & Narrow Portrait Viewport Rules (390x844+) */
     @media (max-width: 720px) {
+      .sb-touch-pad.live-mobile { display:flex; }
       .sb-top { top:8px; left:8px; right:8px; gap:4px; }
       .sb-pill { padding:4px 8px; font-size:9px; letter-spacing:0.05em; }
       .sb-cards { width:96vw; bottom:8px; gap:6px; justify-content:center; }
-      .sb-card { flex:1 1 0; min-width:0; width:auto; padding:6px 6px 5px; border-radius:10px; }
+      .sb-card { flex:1 1 0; min-width:0; width:auto; padding:5px 6px 4px; border-radius:10px; }
       .sb-card-top { gap:4px; }
-      .sb-badge { width:22px; height:22px; font-size:12px; border-radius:6px; border-width:1.5px; }
+      .sb-portrait { width:28px; height:28px; border-radius:7px; border-width:1.5px; }
       .sb-pct { font-size:21px; }
       .sb-pct small { font-size:11px; }
       .sb-card-foot { margin-top:4px; padding-top:3px; flex-direction:column; align-items:flex-start; gap:3px; }
       .sb-name { font-size:8.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+      .sb-name-desktop { display:none; }
+      .sb-name-mobile { display:inline !important; }
       .sb-pip { width:7px; height:7px; }
+      .sb-pick-portrait { width:24px; height:24px; }
       .sb-banner { font-size:34px; }
       .sb-overlay { padding:10px; align-items:flex-start; padding-top:14px; }
       .sb-modal { width:96vw; max-height:94vh; padding:14px 14px; }
@@ -155,10 +175,38 @@ export function createGameHUD({
       </div>
     </div>
     <div class="sb-banner" id="sb-banner">BRAWL!</div>
+    <div class="sb-touch-pad" id="sb-touch-pad" aria-label="Touch Controls">
+      <div class="sb-touch-cluster sb-touch-dpad">
+        <div></div>
+        <button class="sb-tbtn" data-tbit="${INPUT_BITS.JUMP}">▲</button>
+        <div></div>
+        <button class="sb-tbtn" data-tbit="${INPUT_BITS.LEFT}">◀</button>
+        <button class="sb-tbtn" data-tbit="${INPUT_BITS.DOWN}">▼</button>
+        <button class="sb-tbtn" data-tbit="${INPUT_BITS.RIGHT}">▶</button>
+      </div>
+      <div class="sb-touch-cluster sb-touch-acts">
+        <button class="sb-tbtn sb-tbtn-atk" data-tbit="${INPUT_BITS.ATTACK}">ATK</button>
+        <button class="sb-tbtn sb-tbtn-spc" data-tbit="${INPUT_BITS.SPECIAL}">SPC</button>
+        <button class="sb-tbtn sb-tbtn-smh" data-tbit="${INPUT_BITS.SMASH}">SMH</button>
+        <button class="sb-tbtn" data-tbit="${INPUT_BITS.SHIELD}">SHD</button>
+      </div>
+    </div>
     <div class="sb-cards" id="sb-cards"></div>
     <div id="sb-radars"></div>
   `;
   document.body.appendChild(root);
+
+  // Wire responsive mobile virtual touch buttons directly into InputController bitmask!
+  const touchPadEl = root.querySelector('#sb-touch-pad');
+  touchPadEl.querySelectorAll('.sb-tbtn').forEach((btn) => {
+    const bit = Number(btn.dataset.tbit || 0);
+    const press = (e) => { e.preventDefault(); btn.classList.add('down'); onTouchBit(bit, true); };
+    const release = (e) => { e.preventDefault(); btn.classList.remove('down'); onTouchBit(bit, false); };
+    btn.addEventListener('pointerdown', press, { passive: false });
+    btn.addEventListener('pointerup', release, { passive: false });
+    btn.addEventListener('pointercancel', release, { passive: false });
+    btn.addEventListener('pointerleave', release, { passive: false });
+  });
 
   // Create 4 radar pips
   const radarEls = [];
@@ -173,7 +221,13 @@ export function createGameHUD({
   // Title & Fighter/Stage Select Overlay
   const titleOverlay = document.createElement('div');
   titleOverlay.className = 'sb-overlay';
-  const icons = { santa: '🎅', bunny: '🐰', leprechaun: '🍀', cupid: '🏹' };
+  const icons = { santa: '❄', bunny: '🥚', leprechaun: '☘', cupid: '♥' };
+  const portraits = {
+    santa: './assets/ui/portrait_santa.jpg',
+    bunny: './assets/ui/portrait_bunny.jpg',
+    leprechaun: './assets/ui/portrait_leprechaun.jpg',
+    cupid: './assets/ui/portrait_cupid.jpg',
+  };
   titleOverlay.innerHTML = `
     <div class="sb-glass sb-modal">
       <div class="sb-title-kicker">MODERNIZED N64 SMASH PLATFORM FIGHTER · 60 HZ ROLLBACK ONLINE PVP</div>
@@ -191,9 +245,10 @@ export function createGameHUD({
           const f = FIGHTERS[fid];
           return `
             <button class="sb-pick ${fid === selectedFighter ? 'active' : ''}" data-fid="${fid}">
-              <div class="sb-pick-title">
-                <span>${icons[fid] || '★'} ${f.name}</span>
-                <span style="width:10px;height:10px;border-radius:50%;background:${f.accentHex};"></span>
+              <div class="sb-pick-title" style="gap:8px;justify-content:flex-start;">
+                <img class="sb-pick-portrait" src="${portraits[fid]}" alt="${f.name}" style="border-color:${f.accentHex};" />
+                <span style="flex:1;">${f.name}</span>
+                <span style="width:9px;height:9px;border-radius:50%;background:${f.accentHex};"></span>
               </div>
               <div class="sb-pick-sub">${f.title} · Wt ${f.weight}</div>
             </button>`;
@@ -437,19 +492,26 @@ export function createGameHUD({
   function renderCards(simState) {
     const host = root.querySelector('#sb-cards');
     const fighters = simState.fighters || [];
-    if (host.childElementCount !== fighters.length) {
+    const rosterSig = fighters.map((f) => `${f.slot}:${f.fighterId}:${f.isBot ? 'B' : 'H'}`).join('|');
+    if (host.dataset.rosterSig !== rosterSig) {
+      host.dataset.rosterSig = rosterSig;
       host.innerHTML = fighters.map((f) => {
         const def = FIGHTERS[f.fighterId] || FIGHTERS.santa;
+        const pSrc = portraits[f.fighterId] || portraits.santa;
         return `
-          <div class="sb-card" id="sb-card-${f.slot}" style="border-color:${def.accentHex}88;">
+          <div class="sb-card" id="sb-card-${f.slot}" style="border-color:${def.accentHex}cc;box-shadow:0 10px 26px rgba(0,0,0,0.62), inset 0 0 18px ${def.accentHex}28;">
+            <div class="sb-card-watermark" style="color:${def.accentHex};">${icons[f.fighterId] || '★'}</div>
             <div class="sb-card-top">
-              <div class="sb-badge" style="background:${def.accentHex}33;border-color:${def.accentHex};">
-                ${icons[f.fighterId] || '★'}
+              <div class="sb-portrait" style="border-color:${def.accentHex};">
+                <img src="${pSrc}" alt="${def.name}" />
               </div>
               <div class="sb-pct" id="sb-pct-${f.slot}">0<small>%</small></div>
             </div>
             <div class="sb-card-foot">
-              <span class="sb-name">${def.shortName} ${f.isBot ? '· CPU' : `· P${f.slot + 1}`}</span>
+              <span class="sb-name">
+                <span class="sb-name-desktop">${def.shortName} ${f.isBot ? '· CPU' : `· P${f.slot + 1}`}</span>
+                <span class="sb-name-mobile" style="display:none;">${({ santa: 'SANTA', bunny: 'HOPPER', leprechaun: 'FINN', cupid: 'EROS' }[f.fighterId] || def.shortName)} ${f.isBot ? 'CPU' : `P${f.slot + 1}`}</span>
+              </span>
               <div class="sb-stocks" id="sb-stocks-${f.slot}"></div>
             </div>
           </div>`;
@@ -565,7 +627,10 @@ export function createGameHUD({
     },
     setStageLabel(name, moodLabel = '') {
       root.querySelector('#sb-stage-pill').textContent = name.toUpperCase();
-      if (moodLabel) root.querySelector('#sb-mood-btn').textContent = `T · ${moodLabel.replace('_', ' ').toUpperCase()}`;
+      if (moodLabel) root.querySelector('#sb-mood-btn').textContent = `T · ${moodLabel.replaceAll('_', ' ').toUpperCase()}`;
+    },
+    setTouchControlsVisible(visible) {
+      touchPadEl.classList.toggle('live-mobile', Boolean(visible));
     },
     setPerfBadge(fps, tierName, gamepadCount = 0) {
       root.querySelector('#sb-perf-btn').textContent = `${fps} FPS · ${String(tierName).toUpperCase()}`;

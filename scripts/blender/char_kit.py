@@ -145,7 +145,8 @@ def apply_uv_projection(mesh: bpy.types.Mesh, mode: str = "box", scale: float = 
             elif mode == "cyl":
                 dx = p.x - center[0]
                 dy = p.y - center[1]
-                u = 0.5 + math.atan2(dy, dx) / (2.0 * math.pi)
+                # Place UV seam cleanly on the back (-Y) rather than front (+Y) so camera-facing stripes are 100% seamless!
+                u = 0.5 + math.atan2(dx, dy) / (2.0 * math.pi)
                 v = (p.z - cmin[2]) / max(span[2], 1e-4)
                 loop[uv_layer].uv = (u * scale, v * scale)
             elif mode == "cyl_x":
@@ -205,6 +206,132 @@ def _finalize_mesh_obj(
 # ---------------------------------------------------------------------------
 # Procedural Sculpting Primitives (Smooth, Volumetric, Zero-Slab!)
 # ---------------------------------------------------------------------------
+
+def make_sculpted_head(
+    name: str,
+    radii: tuple[float, float, float],
+    location=(0.0, 0.0, 0.0),
+    segs: int = 20,
+    rings: int = 14,
+    mat=None,
+    jaw_taper: float = 0.16,
+    brow_strength: float = 0.08,
+    cheek_puff: float = 0.07,
+):
+    """Pixar-grade sculpted organic head with brow ridge, subtle eye sockets, warm cheeks & contoured jaw."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=1.0)
+    rx, ry, rz = radii
+    for v in bm.verts:
+        x, y, z = v.co.x, v.co.y, v.co.z
+        # Subtle anatomical jaw taper below midline
+        if z < 0.0:
+            t = 1.0 + jaw_taper * z
+            x *= max(0.55, t)
+            y *= max(0.72, 1.0 + jaw_taper * 0.45 * z)
+        # Forward face sculpting (+Y)
+        if y > 0.15:
+            # Gentle eye socket recesses around x=+-0.36, z=+0.15
+            for sx in (-1.0, 1.0):
+                d_eye = ((x - sx * 0.36) / 0.24) ** 2 + ((z - 0.14) / 0.18) ** 2
+                y -= 0.10 * math.exp(-d_eye)
+            # Expressive brow ridge above eyes
+            d_brow = ((z - 0.34) / 0.15) ** 2 + (x / 0.65) ** 2
+            y += brow_strength * math.exp(-d_brow)
+            # Warm Pixar cheekbones
+            for sx in (-1.0, 1.0):
+                d_chk = ((x - sx * 0.46) / 0.28) ** 2 + ((z + 0.12) / 0.24) ** 2
+                y += cheek_puff * math.exp(-d_chk)
+                x += sx * cheek_puff * 0.45 * math.exp(-d_chk)
+            # Defined chin / muzzle forward contour
+            d_chin = (x / 0.35) ** 2 + ((z + 0.56) / 0.26) ** 2
+            y += 0.09 * math.exp(-d_chin)
+        v.co = Vector((x * rx, y * ry, z * rz))
+    return _finalize_mesh_obj(name, bm, mat=mat, location=location, uv_mode="sphere", uv_scale=1.2)
+
+
+def make_pixar_eye(
+    name_prefix: str,
+    center: tuple[float, float, float],
+    scale: float,
+    sx: float,
+    sclera_mat,
+    iris_mat,
+    pupil_mat,
+    catch_mat,
+    lid_mat,
+    aspect_z: float = 1.08,
+) -> list:
+    """Expressive Pixar eye assembly: sclera, curved iris, dark pupil, bright specular catchlight & sculpted upper eyelid."""
+    cx, cy, cz = center
+    s = scale
+    out = []
+    out.append(make_ellipsoid(f"{name_prefix}_Sclera", (s * 1.05, s * 0.78, s * aspect_z), (cx, cy, cz), segs=12, rings=8, mat=sclera_mat))
+    out.append(make_ellipsoid(f"{name_prefix}_Iris", (s * 0.64, s * 0.48, s * 0.68 * aspect_z), (cx - sx * s * 0.06, cy + s * 0.48, cz), segs=10, rings=7, mat=iris_mat))
+    out.append(make_ellipsoid(f"{name_prefix}_Pupil", (s * 0.36, s * 0.34, s * 0.38 * aspect_z), (cx - sx * s * 0.08, cy + s * 0.72, cz), segs=8, rings=6, mat=pupil_mat))
+    # Bright Pixar upper-left catchlight reflection dot!
+    out.append(make_ellipsoid(f"{name_prefix}_Catch", (s * 0.16, s * 0.16, s * 0.16), (cx - s * 0.22, cy + s * 0.90, cz + s * 0.28), segs=6, rings=4, mat=catch_mat))
+    # Sculpted upper eyelid fold arching over the top of the eye
+    lid_pts = [
+        (cx - s * 1.02, cy + s * 0.25, cz + s * 0.18),
+        (cx - s * 0.45, cy + s * 0.56, cz + s * 0.84 * aspect_z),
+        (cx + s * 0.45, cy + s * 0.56, cz + s * 0.84 * aspect_z),
+        (cx + s * 1.02, cy + s * 0.25, cz + s * 0.18),
+    ]
+    out.append(make_tube(f"{name_prefix}_Lid", lid_pts, [s * 0.16, s * 0.24, s * 0.24, s * 0.16], segments=7, mat=lid_mat))
+    return out
+
+
+def make_braid_strand(
+    name_prefix: str,
+    start: tuple[float, float, float],
+    end: tuple[float, float, float],
+    r_top: float,
+    r_bot: float,
+    links: int,
+    mat,
+    tie_mat=None,
+) -> list:
+    """Sculpted woven herringbone braid strand tapering into a pointed tuft with brass/leather cuff."""
+    p0 = Vector(start)
+    p1 = Vector(end)
+    out = []
+    for i in range(links):
+        t = (i + 0.5) / links
+        pos = p0.lerp(p1, t)
+        rad = r_top * (1.0 - t) + r_bot * t
+        for side in (-1.0, 1.0):
+            ang_z = side * 0.52
+            off_x = side * rad * 0.42
+            off_z = (0.012 if (i % 2 == 0 and side > 0) else -0.012) * (rad / max(r_top, 1e-4))
+            out.append(
+                make_ellipsoid(
+                    f"{name_prefix}_L{i}_{int(side)}",
+                    (rad * 0.88, rad * 0.78, rad * 1.15),
+                    (pos.x + off_x, pos.y + 0.008 * math.sin(i * 1.3), pos.z + off_z),
+                    rotation=(0.15, side * 0.35, ang_z),
+                    segs=8,
+                    rings=6,
+                    mat=mat,
+                )
+            )
+    if tie_mat is not None:
+        out.append(make_torus(f"{name_prefix}_Tie", r_bot * 1.12, r_bot * 0.34, 12, 6, mat=tie_mat, location=tuple(p1)))
+    tassel_dir = (p1 - p0).normalized()
+    tassel_pos = p1 + tassel_dir * (r_bot * 1.65)
+    out.append(
+        make_ellipsoid(
+            f"{name_prefix}_Tuft",
+            (r_bot * 1.15, r_bot * 1.05, r_bot * 2.15),
+            tuple(tassel_pos),
+            segs=9,
+            rings=6,
+            taper_z=0.55,
+            mat=mat,
+        )
+    )
+    return out
+
 
 def make_ellipsoid(
     name: str,
@@ -800,28 +927,46 @@ def bake_standard_14_fighter_clips(
     is_dual = fighter_style == "trickster"
     is_bunny = fighter_style == "agile"
 
-    # 1. Idle (1..37, smooth loop)
-    idle_kf = {
-        "Hips": [(1, (-0.04, 0.0, 0.0), (0, 0.0, 0)), (19, (-0.08, 0.0, 0.0), (0, -0.035, 0)), (37, (-0.04, 0.0, 0.0), (0, 0.0, 0))],
-        "Spine": [(1, (-0.04, 0.05, 0.0), None), (19, (-0.09, -0.03, 0.0), None), (37, (-0.04, 0.05, 0.0), None)],
-        "Chest": [(1, (0.04, -0.06, 0.0), None), (19, (0.10, 0.04, 0.0), None), (37, (0.04, -0.06, 0.0), None)],
-        "Head": [(1, (0.04, 0.04, 0.02), None), (19, (-0.02, -0.04, -0.02), None), (37, (0.04, 0.04, 0.02), None)],
-        "UpperArm.R": [(1, (0.24, 0.0, 0.14), None), (19, (0.34, 0.0, 0.18), None), (37, (0.24, 0.0, 0.14), None)],
-        "Forearm.R": [(1, (0.48, 0.0, -0.10), None), (19, (0.58, 0.0, -0.12), None), (37, (0.48, 0.0, -0.10), None)],
-        "Weapon.R": [(1, (0.08, 0.0, 0.05), None), (19, (-0.06, 0.0, -0.04), None), (37, (0.08, 0.0, 0.05), None)],
-        "UpperArm.L": [(1, (0.28 if is_archer else 0.22, 0.0, -0.16), None), (19, (0.38 if is_archer else 0.16, 0.0, -0.20), None), (37, (0.28 if is_archer else 0.22, 0.0, -0.16), None)],
-        "Forearm.L": [(1, (0.42, 0.0, 0.10), None), (19, (0.52, 0.0, 0.12), None), (37, (0.42, 0.0, 0.10), None)],
-        "Thigh.L": [(1, (0.12, 0.0, -0.08), None), (19, (0.22, 0.0, -0.10), None), (37, (0.12, 0.0, -0.08), None)],
-        "Shin.L": [(1, (-0.18, 0.0, 0.0), None), (19, (-0.34, 0.0, 0.0), None), (37, (-0.18, 0.0, 0.0), None)],
-        "Thigh.R": [(1, (-0.06, 0.0, 0.08), None), (19, (0.05, 0.0, 0.10), None), (37, (-0.06, 0.0, 0.08), None)],
-        "Shin.R": [(1, (-0.14, 0.0, 0.0), None), (19, (-0.28, 0.0, 0.0), None), (37, (-0.14, 0.0, 0.0), None)],
-    }
+    # 1. Idle (1..37, smooth loop — hero battle-ready silhouettes matching Plates 4 & 5!)
+    if fighter_style == "heavy":
+        # St. Nick holds his giant Candy-Cane Warhammer heroically across his front with the peppermint drum proud & clear (Plate 4!)
+        idle_kf = {
+            "Hips": [(1, (-0.03, -0.06, 0.0), (0, 0.0, 0)), (19, (-0.06, -0.02, 0.0), (0, -0.03, 0)), (37, (-0.03, -0.06, 0.0), (0, 0.0, 0))],
+            "Spine": [(1, (-0.02, 0.05, 0.0), None), (19, (-0.06, 0.02, 0.0), None), (37, (-0.02, 0.05, 0.0), None)],
+            "Chest": [(1, (0.03, 0.06, 0.0), None), (19, (0.08, 0.02, 0.0), None), (37, (0.03, 0.06, 0.0), None)],
+            "Head": [(1, (0.02, -0.04, 0.02), None), (19, (-0.02, 0.02, -0.02), None), (37, (0.02, -0.04, 0.02), None)],
+            "UpperArm.R": [(1, (0.24, 0.0, 0.12), None), (19, (0.30, 0.0, 0.16), None), (37, (0.24, 0.0, 0.12), None)],
+            "Forearm.R": [(1, (0.26, 0.0, -0.18), None), (19, (0.34, 0.0, -0.20), None), (37, (0.26, 0.0, -0.18), None)],
+            "Weapon.R": [(1, (-0.68, 0.0, 0.42), None), (19, (-0.76, 0.0, 0.36), None), (37, (-0.68, 0.0, 0.42), None)],
+            "UpperArm.L": [(1, (0.36, 0.0, -0.16), None), (19, (0.44, 0.0, -0.20), None), (37, (0.36, 0.0, -0.16), None)],
+            "Forearm.L": [(1, (0.58, 0.0, 0.28), None), (19, (0.66, 0.0, 0.30), None), (37, (0.58, 0.0, 0.28), None)],
+            "Thigh.L": [(1, (0.14, 0.0, -0.10), None), (19, (0.22, 0.0, -0.12), None), (37, (0.14, 0.0, -0.10), None)],
+            "Shin.L": [(1, (-0.20, 0.0, 0.0), None), (19, (-0.32, 0.0, 0.0), None), (37, (-0.20, 0.0, 0.0), None)],
+            "Thigh.R": [(1, (-0.06, 0.0, 0.10), None), (19, (0.04, 0.0, 0.12), None), (37, (-0.06, 0.0, 0.10), None)],
+            "Shin.R": [(1, (-0.14, 0.0, 0.0), None), (19, (-0.26, 0.0, 0.0), None), (37, (-0.14, 0.0, 0.0), None)],
+        }
+    else:
+        idle_kf = {
+            "Hips": [(1, (-0.04, 0.0, 0.0), (0, 0.0, 0)), (19, (-0.08, 0.0, 0.0), (0, -0.035, 0)), (37, (-0.04, 0.0, 0.0), (0, 0.0, 0))],
+            "Spine": [(1, (-0.04, 0.05, 0.0), None), (19, (-0.09, -0.03, 0.0), None), (37, (-0.04, 0.05, 0.0), None)],
+            "Chest": [(1, (0.04, -0.06, 0.0), None), (19, (0.10, 0.04, 0.0), None), (37, (0.04, -0.06, 0.0), None)],
+            "Head": [(1, (0.04, 0.04, 0.02), None), (19, (-0.02, -0.04, -0.02), None), (37, (0.04, 0.04, 0.02), None)],
+            "UpperArm.R": [(1, (0.28, 0.0, 0.14), None), (19, (0.38, 0.0, 0.18), None), (37, (0.28, 0.0, 0.14), None)],
+            "Forearm.R": [(1, (0.52, 0.0, -0.10), None), (19, (0.62, 0.0, -0.12), None), (37, (0.52, 0.0, -0.10), None)],
+            "Weapon.R": [(1, (0.08, 0.0, 0.05), None), (19, (-0.06, 0.0, -0.04), None), (37, (0.08, 0.0, 0.05), None)],
+            "UpperArm.L": [(1, (0.34 if is_archer else 0.24, 0.0, -0.16), None), (19, (0.44 if is_archer else 0.18, 0.0, -0.20), None), (37, (0.34 if is_archer else 0.24, 0.0, -0.16), None)],
+            "Forearm.L": [(1, (0.42, 0.0, 0.10), None), (19, (0.52, 0.0, 0.12), None), (37, (0.42, 0.0, 0.10), None)],
+            "Thigh.L": [(1, (0.12, 0.0, -0.08), None), (19, (0.22, 0.0, -0.10), None), (37, (0.12, 0.0, -0.08), None)],
+            "Shin.L": [(1, (-0.18, 0.0, 0.0), None), (19, (-0.34, 0.0, 0.0), None), (37, (-0.18, 0.0, 0.0), None)],
+            "Thigh.R": [(1, (-0.06, 0.0, 0.08), None), (19, (0.05, 0.0, 0.10), None), (37, (-0.06, 0.0, 0.08), None)],
+            "Shin.R": [(1, (-0.14, 0.0, 0.0), None), (19, (-0.28, 0.0, 0.0), None), (37, (-0.14, 0.0, 0.0), None)],
+        }
     _add_sec(idle_kf, "ear_l", [(1, (0.06, 0, -0.05), None), (19, (-0.10, 0, -0.10), None), (37, (0.06, 0, -0.05), None)])
     _add_sec(idle_kf, "ear_r", [(1, (-0.04, 0, 0.06), None), (19, (0.10, 0, 0.10), None), (37, (-0.04, 0, 0.06), None)])
     _add_sec(idle_kf, "wing_l", [(1, (0.0, 0.0, -0.08), None), (19, (0.0, 0.0, 0.12), None), (37, (0.0, 0.0, -0.08), None)])
     _add_sec(idle_kf, "wing_r", [(1, (0.0, 0.0, 0.08), None), (19, (0.0, 0.0, -0.12), None), (37, (0.0, 0.0, 0.08), None)])
     _add_sec(idle_kf, "sack", [(1, (0.0, 0, 0), None), (19, (-0.06, 0, 0.03), None), (37, (0.0, 0, 0), None)])
-    _add_sec(idle_kf, "flail", [(1, (0.06, 0, 0.08), None), (19, (-0.12, 0, -0.08), None), (37, (0.06, 0, 0.08), None)])
+    _add_sec(idle_kf, "flail", [(1, (-1.08, 0, -0.14), None), (19, (-1.16, 0, -0.18), None), (37, (-1.08, 0, -0.14), None)])
     _add_sec(idle_kf, "tail", [(1, (0.08, 0, 0), None), (19, (-0.14, 0, 0), None), (37, (0.08, 0, 0), None)])
     bake_full_nla_clip(armature_obj, "Idle", 37, idle_kf)
 
@@ -1030,19 +1175,19 @@ def bake_standard_14_fighter_clips(
     else:
         # St. Nick Warhammer Overhead Crush / Finnegan Shillelagh + Pot-o'-Gold Smash!
         heavy_kf = {
-            "Hips": [(1, (-0.04, 0, 0), (0, 0, 0)), (8, (0.18, -0.45, 0), (0, -0.04, 0.06)), (14, (-0.32, 0.48, 0), (0, -0.14, -0.10)), (19, (-0.24, 0.36, 0), (0, -0.10, -0.06)), (25, (-0.04, 0, 0), (0, 0, 0))],
-            "Spine": [(1, (0, 0, 0), None), (8, (0.24, -0.30, 0), None), (14, (-0.28, 0.32, 0), None), (25, (0, 0, 0), None)],
-            "Chest": [(1, (0, 0, 0), None), (8, (0.28, -0.35, 0), None), (14, (-0.32, 0.42, 0), None), (25, (0, 0, 0), None)],
-            "Head": [(1, (0, 0, 0), None), (8, (-0.22, 0.40, 0), None), (14, (0.32, -0.35, 0), None), (25, (0, 0, 0), None)],
-            "UpperArm.R": [(1, (0.25, 0, 0.15), None), (8, (2.45, 0, 0.38), None), (14, (1.12, 0, -0.18), None), (19, (0.85, 0, -0.10), None), (25, (0.25, 0, 0.15), None)],
-            "Forearm.R": [(1, (0.48, 0, 0), None), (8, (0.72, 0, -0.18), None), (14, (0.22, 0, 0), None), (25, (0.48, 0, 0), None)],
-            "Weapon.R": [(1, (0.05, 0, 0), None), (8, (-0.52, 0, 0.15), None), (14, (0.82, 0, -0.10), None), (19, (0.75, 0, -0.08), None), (25, (0.05, 0, 0), None)],
-            "UpperArm.L": [(1, (0.25, 0, -0.15), None), (8, (1.95 if not is_dual else -0.55, 0, -0.25), None), (14, (0.85 if not is_dual else 1.45, 0, -0.32), None), (25, (0.25, 0, -0.15), None)],
-            "Forearm.L": [(1, (0.45, 0, 0), None), (8, (0.65, 0, 0), None), (14, (0.35, 0, 0), None), (25, (0.45, 0, 0), None)],
-            "Thigh.L": [(1, (0.14, 0, -0.10), None), (8, (-0.25, 0, -0.14), None), (14, (0.82, 0, -0.16), None), (25, (0.14, 0, -0.10), None)],
-            "Shin.L": [(1, (-0.20, 0, 0), None), (8, (-0.35, 0, 0), None), (14, (-0.85, 0, 0), None), (25, (-0.20, 0, 0), None)],
-            "Thigh.R": [(1, (-0.10, 0, 0.10), None), (8, (0.38, 0, 0.14), None), (14, (-0.48, 0, 0.16), None), (25, (-0.10, 0, 0.10), None)],
-            "Shin.R": [(1, (-0.18, 0, 0), None), (8, (-0.55, 0, 0), None), (14, (-0.55, 0, 0), None), (25, (-0.18, 0, 0), None)],
+            "Hips": [(1, (-0.04, 0, 0), (0, 0, 0)), (7, (0.14, -0.35, 0), (0, -0.04, 0.04)), (13, (-0.28, 0.44, 0), (0, -0.10, -0.08)), (19, (-0.18, 0.28, 0), (0, -0.06, -0.04)), (25, (-0.04, 0, 0), (0, 0, 0))],
+            "Spine": [(1, (0, 0, 0), None), (7, (0.18, -0.25, 0), None), (13, (-0.24, 0.30, 0), None), (25, (0, 0, 0), None)],
+            "Chest": [(1, (0, 0, 0), None), (7, (0.22, -0.30, 0), None), (13, (-0.28, 0.38, 0), None), (25, (0, 0, 0), None)],
+            "Head": [(1, (0, 0, 0), None), (7, (-0.18, 0.32, 0), None), (13, (0.26, -0.32, 0), None), (25, (0, 0, 0), None)],
+            "UpperArm.R": [(1, (0.25, 0, 0.15), None), (7, (2.20, 0, 0.32), None), (13, (1.35, 0, -0.14), None), (19, (0.95, 0, -0.06), None), (25, (0.25, 0, 0.15), None)],
+            "Forearm.R": [(1, (0.42, 0, 0), None), (7, (0.45, 0, -0.12), None), (13, (0.25, 0, 0), None), (25, (0.42, 0, 0), None)],
+            "Weapon.R": [(1, (-0.55, 0, 0.32), None), (7, (-0.25, 0, 0.18), None), (13, (-0.98, 0, -0.12), None), (19, (-0.82, 0, -0.08), None), (25, (-0.55, 0, 0.32), None)],
+            "UpperArm.L": [(1, (0.25, 0, -0.15), None), (7, (1.75 if not is_dual else -0.45, 0, -0.22), None), (13, (0.88 if not is_dual else 1.38, 0, -0.28), None), (25, (0.25, 0, -0.15), None)],
+            "Forearm.L": [(1, (0.45, 0, 0), None), (7, (0.55, 0, 0), None), (13, (0.35, 0, 0), None), (25, (0.45, 0, 0), None)],
+            "Thigh.L": [(1, (0.14, 0, -0.10), None), (7, (-0.22, 0, -0.14), None), (13, (0.76, 0, -0.16), None), (25, (0.14, 0, -0.10), None)],
+            "Shin.L": [(1, (-0.20, 0, 0), None), (7, (-0.32, 0, 0), None), (13, (-0.80, 0, 0), None), (25, (-0.20, 0, 0), None)],
+            "Thigh.R": [(1, (-0.10, 0, 0.10), None), (7, (0.34, 0, 0.14), None), (13, (-0.45, 0, 0.16), None), (25, (-0.10, 0, 0.10), None)],
+            "Shin.R": [(1, (-0.18, 0, 0), None), (7, (-0.48, 0, 0), None), (13, (-0.52, 0, 0), None), (25, (-0.18, 0, 0), None)],
         }
     _add_sec(heavy_kf, "flail", [(1, (0, 0, 0), None), (8, (-0.85, 0, 0.25), None), (14, (1.15, 0, -0.20), None), (25, (0, 0, 0), None)])
     _add_sec(heavy_kf, "wing_l", [(1, (0, 0, 0), None), (8, (0, 0, 0.45), None), (14, (0, 0, -0.68), None), (25, (0, 0, 0), None)])
@@ -1054,19 +1199,20 @@ def bake_standard_14_fighter_clips(
 
     # 11. Special_Cast (1..25, signature projectile/bow/cauldron special!)
     if is_archer:
+        # Open heroic Pixar archer draw (Matches Plate 5 LEFT: chest & face open to camera, Bow.L + nocked arrow aimed cleanly forward!)
         cast_kf = {
-            "Hips": [(1, (0, 0, 0), (0, 0, 0)), (9, (0, -0.78, 0), (0, -0.06, 0)), (15, (0, -0.78, 0), (0, -0.06, 0)), (18, (0.08, -0.62, 0), (0, -0.02, 0.04)), (25, (0, 0, 0), (0, 0, 0))],
-            "Chest": [(1, (0, 0, 0), None), (9, (0.06, -0.45, 0), None), (15, (0.06, -0.45, 0), None), (18, (0.14, -0.28, 0), None), (25, (0, 0, 0), None)],
-            "Head": [(1, (0, 0, 0), None), (9, (0.0, 0.95, 0), None), (15, (0.0, 0.95, 0), None), (25, (0, 0, 0), None)],
-            "UpperArm.L": [(1, (0.35, 0, -0.15), None), (9, (1.42, 0, -0.20), None), (15, (1.42, 0, -0.20), None), (18, (1.52, 0, -0.20), None), (25, (0.35, 0, -0.15), None)],
-            "Forearm.L": [(1, (0.40, 0, 0), None), (9, (0.12, 0, 0), None), (15, (0.12, 0, 0), None), (25, (0.40, 0, 0), None)],
-            "Bow.L": [(1, (0.0, 0, 0), None), (9, (-1.45, 0, 0), None), (15, (-1.45, 0, 0), None), (18, (-1.52, 0, 0), None), (25, (0.0, 0, 0), None)],
-            "UpperArm.R": [(1, (0.25, 0, 0.15), None), (9, (1.28, 0, 0.85), None), (15, (1.35, 0, 0.95), None), (18, (1.15, 0, 1.15), None), (25, (0.25, 0, 0.15), None)],
-            "Forearm.R": [(1, (0.45, 0, 0), None), (9, (1.45, 0, -0.35), None), (15, (1.55, 0, -0.38), None), (18, (0.72, 0, -0.20), None), (25, (0.45, 0, 0), None)],
-            "Weapon.R": [(1, (0.0, 0, 0), None), (9, (-0.55, 0, 0.45), None), (15, (-0.55, 0, 0.45), None), (25, (0.0, 0, 0), None)],
-            "Thigh.L": [(1, (0.10, 0, -0.08), None), (9, (0.35, 0, -0.26), None), (18, (0.38, 0, -0.26), None), (25, (0.10, 0, -0.08), None)],
-            "Shin.L": [(1, (-0.15, 0, 0), None), (9, (-0.42, 0, 0), None), (25, (-0.15, 0, 0), None)],
-            "Thigh.R": [(1, (-0.05, 0, 0.08), None), (9, (-0.25, 0, 0.26), None), (25, (-0.05, 0, 0.08), None)],
+            "Hips": [(1, (0, 0, 0), (0, 0, 0)), (9, (0, 0.34, 0), (0, -0.04, 0)), (15, (0, 0.34, 0), (0, -0.04, 0)), (18, (0.04, 0.26, 0), (0, -0.02, 0.02)), (25, (0, 0, 0), (0, 0, 0))],
+            "Chest": [(1, (0, 0, 0), None), (9, (0.04, 0.24, 0), None), (15, (0.04, 0.24, 0), None), (18, (0.08, 0.16, 0), None), (25, (0, 0, 0), None)],
+            "Head": [(1, (0, 0, 0), None), (9, (0.0, -0.44, 0), None), (15, (0.0, -0.44, 0), None), (25, (0, 0, 0), None)],
+            "UpperArm.L": [(1, (0.35, 0, -0.15), None), (9, (1.42, 0, -0.10), None), (15, (1.42, 0, -0.10), None), (18, (1.48, 0, -0.10), None), (25, (0.35, 0, -0.15), None)],
+            "Forearm.L": [(1, (0.40, 0, 0), None), (9, (0.08, 0, 0), None), (15, (0.08, 0, 0), None), (25, (0.40, 0, 0), None)],
+            "Bow.L": [(1, (0.0, 0, 0), None), (9, (-1.40, 0, 0), None), (15, (-1.40, 0, 0), None), (18, (-1.46, 0, 0), None), (25, (0.0, 0, 0), None)],
+            "UpperArm.R": [(1, (0.25, 0, 0.15), None), (9, (1.16, 0, 0.62), None), (15, (1.20, 0, 0.68), None), (18, (1.02, 0, 0.80), None), (25, (0.25, 0, 0.15), None)],
+            "Forearm.R": [(1, (0.45, 0, 0), None), (9, (1.12, 0, -0.34), None), (15, (1.18, 0, -0.38), None), (18, (0.68, 0, -0.22), None), (25, (0.45, 0, 0), None)],
+            "Weapon.R": [(1, (0.0, 0, 0), None), (9, (0.0, 0.0, 0.0), None), (15, (0.0, 0.0, 0.0), None), (25, (0.0, 0, 0), None)],
+            "Thigh.L": [(1, (0.10, 0, -0.08), None), (9, (0.28, 0, -0.20), None), (18, (0.30, 0, -0.20), None), (25, (0.10, 0, -0.08), None)],
+            "Shin.L": [(1, (-0.15, 0, 0), None), (9, (-0.34, 0, 0), None), (25, (-0.15, 0, 0), None)],
+            "Thigh.R": [(1, (-0.05, 0, 0.08), None), (9, (-0.18, 0, 0.20), None), (25, (-0.05, 0, 0.08), None)],
         }
     else:
         cast_kf = {
@@ -1280,7 +1426,7 @@ def dump_qa_snapshot(
 
 
 def export_fighter_glb(out_path: Path) -> None:
-    """Export rigged character with Draco compression, NLA animation tracks, and packed PBR textures."""
+    """Export rigged character with Draco compression, NLA animation tracks, and compact JPEG PBR textures."""
     dest = Path(out_path).resolve()
     dest.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -1293,6 +1439,8 @@ def export_fighter_glb(out_path: Path) -> None:
         export_animation_mode="NLA_TRACKS",
         export_anim_slide_to_zero=True,
         export_optimize_animation_size=True,
+        export_image_format="JPEG",
+        export_image_quality=86,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
     )
@@ -1301,7 +1449,7 @@ def export_fighter_glb(out_path: Path) -> None:
 
 
 def export_static_glb(out_path: Path) -> None:
-    """Export static projectile mesh with Draco compression and packed PBR textures."""
+    """Export static projectile mesh with Draco compression and compact JPEG PBR textures."""
     dest = Path(out_path).resolve()
     dest.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
@@ -1310,8 +1458,28 @@ def export_static_glb(out_path: Path) -> None:
         export_yup=True,
         export_apply=True,
         export_animations=False,
+        export_image_format="JPEG",
+        export_image_quality=86,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
     )
     sz_kb = dest.stat().st_size / 1024.0
     print(f"  [GLB] Exported {dest.name} ({sz_kb:.1f} KB)")
+
+
+def export_stage_glb(out_path: Path) -> None:
+    """Export sculpted 3D stage diorama with Draco compression (shared PBR stacks bound at runtime in Three.js)."""
+    dest = Path(out_path).resolve()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(dest),
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+        export_animations=False,
+        export_image_format="NONE",
+        export_draco_mesh_compression_enable=True,
+        export_draco_mesh_compression_level=6,
+    )
+    sz_kb = dest.stat().st_size / 1024.0
+    print(f"  [STAGE GLB] Exported {dest.name} ({sz_kb:.1f} KB)")

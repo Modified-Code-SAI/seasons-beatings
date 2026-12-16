@@ -249,11 +249,12 @@ export function createSceneDirector(containerOrOptions = document.body) {
       : 'aurora_twilight');
 
   // 1. Initialize AAA Render Pipeline with tight 15m arena shadow frustum for crisp character shadows
+  // (Baked _ao PBR stacks + Pixar contact shadows eliminate SAOPass quad-outline artifacts on VFX planes!)
   const pipeline = createAAARenderPipeline({
     container,
     mood: initialMood,
     shadowAreaRadius: 15,
-    enableSAO: true,
+    enableSAO: false,
   });
 
   const { renderer, scene, camera, composer, sunLight, bloomPass, finishPass } = pipeline;
@@ -351,16 +352,16 @@ export function createSceneDirector(containerOrOptions = document.body) {
   // Apply initial holiday mood rig right away
   setMood(initialMood);
 
-  // 5. Dynamic Multi-Fighter 2.5D Platform-Fighter Camera State
-  const CAM_MIN_Z = 11.2;
-  const CAM_MAX_Z = 22.8;
-  const CAM_DEFAULT_FOV = 40.0;
-  const DEADZONE_X = 1.05;
-  const DEADZONE_Y = 0.6;
+  // 5. Dynamic Multi-Fighter 2.5D Platform-Fighter Camera State (Heroic Smash Scale ~22%-26% screen height!)
+  const CAM_MIN_Z = 9.6;
+  const CAM_MAX_Z = 18.2;
+  const CAM_DEFAULT_FOV = 38.5;
+  const DEADZONE_X = 0.95;
+  const DEADZONE_Y = 0.55;
 
   const springX = makeSpring(0.0, 7.6);
-  const springY = makeSpring(2.1, 7.2);
-  const springZ = makeSpring(16.2, 5.8);
+  const springY = makeSpring(1.85, 7.2);
+  const springZ = makeSpring(13.4, 5.8);
   const springFov = makeSpring(CAM_DEFAULT_FOV, 9.0);
 
   let deadCenterX = 0.0;
@@ -562,22 +563,25 @@ export function createSceneDirector(containerOrOptions = document.body) {
         deadCenterY = rawMidY - Math.sign(dy) * DEADZONE_Y;
       }
 
-      // Gently recenter dead-zone bias so stage stays attractively composed
-      desiredX = THREE.MathUtils.clamp(deadCenterX * 0.88, -6.5, 6.5);
-      desiredY = THREE.MathUtils.clamp(deadCenterY * 0.82 + 0.55, 1.45, 6.4);
-
-      const spanX = Math.max(0.0, maxX - minX) + 5.4;
-      const spanY = Math.max(1.8, maxY - minY) + 3.4;
-
+      // Gently recenter dead-zone bias AND cap desiredY so main deck (y=0) NEVER hides behind bottom HUD cards!
       const aspect = Math.max(camera.aspect || 16 / 9, 0.42);
-      const halfTanV = Math.tan(THREE.MathUtils.degToRad(CAM_DEFAULT_FOV * 0.5));
+      const isPortrait = aspect < 0.85;
+      desiredFov = isPortrait ? 45.0 : CAM_DEFAULT_FOV;
+      desiredX = THREE.MathUtils.clamp(deadCenterX * (isPortrait ? 0.55 : 0.85), isPortrait ? -2.8 : -6.2, isPortrait ? 2.8 : 6.2);
+      desiredY = THREE.MathUtils.clamp(deadCenterY * 0.52 + 0.95, 1.38, 3.25);
+
+      const minPortraitSpanX = isPortrait ? deckHalfW * 2.15 : 0.0;
+      const spanX = Math.max(minPortraitSpanX, Math.max(0.0, maxX - minX) + 4.4);
+      const spanY = Math.max(1.8, maxY - Math.min(minY, -0.35)) + 3.2;
+
+      const halfTanV = Math.tan(THREE.MathUtils.degToRad(desiredFov * 0.5));
       const halfTanH = halfTanV * aspect;
 
       const zForWidth = (spanX * 0.5) / halfTanH;
       const zForHeight = (spanY * 0.5) / halfTanV;
-      const dynamicMaxZ = aspect < 0.85 ? 32.0 : CAM_MAX_Z;
-      // Hold fighters around 14%-22% of screen height across desktop landscape & mobile portrait!
-      desiredZ = THREE.MathUtils.clamp(Math.max(zForWidth, zForHeight) * 1.12, CAM_MIN_Z, dynamicMaxZ);
+      const dynamicMaxZ = isPortrait ? 52.0 : CAM_MAX_Z;
+      // Hold fighters at heroic Smash scale on desktop while showing full 15.6m stage width on 390x844 mobile!
+      desiredZ = THREE.MathUtils.clamp(Math.max(zForWidth, zForHeight) * 1.04, CAM_MIN_Z, dynamicMaxZ);
     }
 
     // 3. Blend Kill-Zoom punch into camera target

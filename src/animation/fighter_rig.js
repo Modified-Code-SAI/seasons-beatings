@@ -22,6 +22,70 @@ const PROJECTILE_GLB_PATHS = {
 
 const PLAYER_BADGE_COLORS = ['#E11D48', '#38BDF8', '#10B981', '#F472B6'];
 
+/**
+ * Pixar Stylized Tactile PBR Shader Enhancement (`onBeforeCompile`):
+ * Adds warm velvet/subsurface shadow wrap + crisp silhouette Fresnel rim separation
+ * onto every MeshStandardMaterial loaded from our headless-Blender fighter GLBs!
+ */
+function enhancePixarFighterMaterial(mat) {
+  if (!mat || !mat.isMeshStandardMaterial || mat.userData._pixarEnhanced) return mat;
+  mat.userData._pixarEnhanced = true;
+  mat.envMapIntensity = 1.25;
+  const isSkinOrFur = /Skin|Rosy|Fur|Velvet|Beard|Wings|Tweed|Vest|Hair/i.test(mat.name || '');
+  const rimStrength = isSkinOrFur ? 0.42 : 0.28;
+  const wrapStrength = isSkinOrFur ? 0.14 : 0.06;
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uPixarRimColor = { value: new THREE.Color('#b8e6ff') };
+    shader.uniforms.uPixarWarmBounce = { value: new THREE.Color('#ffbe88') };
+    shader.uniforms.uPixarRimStrength = { value: rimStrength };
+    shader.uniforms.uPixarWrapStrength = { value: wrapStrength };
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uPixarRimColor;
+        uniform vec3 uPixarWarmBounce;
+        uniform float uPixarRimStrength;
+        uniform float uPixarWrapStrength;`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `{
+          vec3 pN = normalize(vNormal);
+          vec3 pV = normalize(vViewPosition);
+          float pNdotV = clamp(abs(dot(pN, pV)), 0.0, 1.0);
+          float pRim = pow(max(1.0 - pNdotV, 0.0001), 2.8) * smoothstep(-0.35, 0.65, pN.y);
+          float pWarmSide = clamp(dot(pN, normalize(vec3(0.45, 0.55, 0.70))) * 0.5 + 0.5, 0.0, 1.0);
+          gl_FragColor.rgb += diffuseColor.rgb * uPixarWarmBounce * (pWarmSide * uPixarWrapStrength);
+          gl_FragColor.rgb += mix(uPixarWarmBounce, uPixarRimColor, smoothstep(-0.2, 0.7, -pN.x + pN.y * 0.4)) * (pRim * uPixarRimStrength);
+        }
+        #include <dithering_fragment>`
+      );
+  };
+  mat.customProgramCacheKey = () => `pixar_fighter_${isSkinOrFur ? 'soft' : 'hard'}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+function createSoftShadowTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(6,10,18,0.68)');
+  g.addColorStop(0.55, 'rgba(6,10,18,0.34)');
+  g.addColorStop(1.0, 'rgba(6,10,18,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export class FighterVisualManager {
   constructor(scene) {
     this.scene = scene;
@@ -35,6 +99,7 @@ export class FighterVisualManager {
     this.activeFighters = new Map(); // slot -> FighterActor
     this.activeProjectiles = new Map(); // projId -> { mesh, type }
     this.clipsPlayed = new Set();
+    this._shadowTex = createSoftShadowTexture();
     this._tmpVecA = new THREE.Vector3();
     this._tmpVecB = new THREE.Vector3();
   }
@@ -88,6 +153,15 @@ export class FighterVisualManager {
       const simF = simFighters.find((f) => f.slot === slot);
       if (!wantedSlots.has(slot) || !simF || simF.fighterId !== actor.fighterId) {
         this.scene.remove(actor.root);
+        for (const m of actor.tintedMaterials || []) {
+          if (m && typeof m.dispose === 'function') m.dispose();
+        }
+        actor.shieldMesh?.geometry?.dispose?.();
+        actor.shieldMesh?.material?.dispose?.();
+        actor.contactShadow?.geometry?.dispose?.();
+        actor.contactShadow?.material?.dispose?.();
+        actor.feetRing?.geometry?.dispose?.();
+        actor.feetRing?.material?.dispose?.();
         this.activeFighters.delete(slot);
       }
     }
@@ -120,10 +194,10 @@ export class FighterVisualManager {
           obj.castShadow = true;
           obj.receiveShadow = true;
           if (Array.isArray(obj.material)) {
-            obj.material = obj.material.map((m) => m.clone());
+            obj.material = obj.material.map((m) => enhancePixarFighterMaterial(m.clone()));
             tintedMaterials.push(...obj.material);
           } else if (obj.material) {
-            obj.material = obj.material.clone();
+            obj.material = enhancePixarFighterMaterial(obj.material.clone());
             tintedMaterials.push(obj.material);
           }
         }
@@ -169,18 +243,34 @@ export class FighterVisualManager {
     shieldMesh.visible = false;
     root.add(shieldMesh);
 
-    // Subtle ground contact ring showing P1/P2/P3/P4 slot color on deck
-    const ringGeo = new THREE.RingGeometry(def.radius * 0.72, def.radius * 0.96, 28);
+    // Soft grounded Pixar AO contact drop-shadow disc
+    const shadowGeo = new THREE.CircleGeometry(def.radius * 1.15, 24);
+    shadowGeo.rotateX(-Math.PI / 2);
+    const shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x050810,
+      map: this._shadowTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    contactShadow.position.y = 0.018;
+    root.add(contactShadow);
+
+    // Subtle refined P1/P2/P3/P4 slot ring on deck (hidden in Look-Dev portraits!)
+    const ringGeo = new THREE.RingGeometry(def.radius * 0.88, def.radius * 0.99, 28);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: PLAYER_BADGE_COLORS[simF.slot % 4],
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.36,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     const feetRing = new THREE.Mesh(ringGeo, ringMat);
-    feetRing.position.y = 0.03;
+    feetRing.position.y = 0.026;
     root.add(feetRing);
 
     return {
@@ -193,6 +283,7 @@ export class FighterVisualManager {
       weaponBone,
       tintedMaterials,
       shieldMesh,
+      contactShadow,
       feetRing,
       squashSpring: new CriticallyDampedSpring(1.0, 18.0),
       yawSpring: new CriticallyDampedSpring(simF.facing >= 0 ? -Math.PI * 0.5 - 0.32 : Math.PI * 0.5 + 0.32, 22.0),
@@ -286,9 +377,11 @@ export class FighterVisualManager {
       // Facing yaw: verified glTF forward is -Z -> -Math.PI/2 faces right (+X), +Math.PI/2 faces left (-X),
       // Math.PI faces camera (+Z). Cant 18 deg toward camera (+Z) so chests & faces read heroically!
       const isHeroFace = simF.heroFaceCamera || simF.state === 'victory';
-      const targetYaw = isHeroFace
-        ? (simF.facing >= 0 ? Math.PI - 0.32 : Math.PI + 0.32)
-        : (simF.facing >= 0 ? -Math.PI * 0.5 - 0.32 : Math.PI * 0.5 + 0.32);
+      const targetYaw = Number.isFinite(simF.customYaw)
+        ? simF.customYaw
+        : isHeroFace
+          ? (simF.facing >= 0 ? Math.PI - 0.32 : Math.PI + 0.32)
+          : (simF.facing >= 0 ? -Math.PI * 0.5 - 0.32 : Math.PI * 0.5 + 0.32);
       if (dt <= 0.0001 || simF.snapOrientation) {
         actor.yawSpring.value = targetYaw;
         actor.yawSpring.velocity = 0;
@@ -324,7 +417,8 @@ export class FighterVisualManager {
         actor.shieldMesh.scale.setScalar(sRatio);
         actor.shieldMesh.material.opacity = 0.22 + 0.24 * sRatio;
       }
-      actor.feetRing.visible = simF.grounded;
+      if (actor.contactShadow) actor.contactShadow.visible = simF.grounded;
+      actor.feetRing.visible = simF.grounded && !simF.heroFaceCamera && !simF.hideFeetRing;
 
       // Invulnerability blink & hit/charge emissive flash
       if (actor.hitFlashTimer > 0) actor.hitFlashTimer = Math.max(0, actor.hitFlashTimer - dt);
@@ -333,8 +427,9 @@ export class FighterVisualManager {
       for (const mat of actor.tintedMaterials) {
         if (!mat || !mat.emissive) continue;
         if (actor.hitFlashTimer > 0) {
-          mat.emissive.setHex(0xffffff);
-          mat.emissiveIntensity = 0.75;
+          // Crisp warm golden-amber hit-flash preserving full fighter color & silhouette (never blows out to solid white!)
+          mat.emissive.setHex(0xffd28a);
+          mat.emissiveIntensity = 0.24;
         } else if (isCharging) {
           mat.emissive.set(actor.def.vfxPrimaryHex);
           mat.emissiveIntensity = 0.28 + 0.22 * Math.sin(simState.frame * 0.55);

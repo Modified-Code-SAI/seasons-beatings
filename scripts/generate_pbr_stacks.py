@@ -141,13 +141,23 @@ def synth_rose_marble(size=512):
 
 
 def synth_velvet_crimson(size=512):
-    """Plush crimson velvet fabric weave for St. Nick's battle coat."""
+    """Plush crimson velvet fabric with subtle woven golden filigree damask motifs for St. Nick."""
     n1 = fbm_tileable(size, 501, 5, 8)
     n2 = fbm_tileable(size, 502, 4, 32)
     y, x = np.mgrid[0:size, 0:size]
     weave = 0.5 + 0.25 * np.sin(x * 1.4) + 0.25 * np.sin(y * 1.4)
-    v = 0.58 + 0.18 * n1 + 0.08 * n2 + 0.05 * weave
-    return make_rgb(v * 0.98, v * 0.14, v * 0.20)
+    # Subtle repeating Nordic filigree scroll diamond accents
+    u = ((x / size) * 4.0) % 1.0 - 0.5
+    v_c = ((y / size) * 4.0) % 1.0 - 0.5
+    rad = np.sqrt(u * u + v_c * v_c)
+    ang = np.arctan2(v_c, u)
+    petal = 0.22 + 0.06 * np.cos(ang * 8.0)
+    filigree = ((np.abs(rad - petal) < 0.016) | (np.abs(np.abs(u) + np.abs(v_c) - 0.44) < 0.014)).astype(np.float32)
+    v = 0.50 + 0.16 * n1 + 0.08 * n2 + 0.04 * weave
+    r = v * 0.96 * (1.0 - filigree * 0.55) + filigree * 0.55 * 0.88
+    g = v * 0.11 * (1.0 - filigree * 0.55) + filigree * 0.55 * 0.68
+    b = v * 0.16 * (1.0 - filigree * 0.55) + filigree * 0.55 * 0.22
+    return make_rgb(r, g, b)
 
 
 def synth_emerald_tweed(size=512):
@@ -243,6 +253,84 @@ def synth_easter_egg_paint(size=512):
     return make_rgb(r, g, b)
 
 
+def synth_burlap_weave(size=512):
+    """Coarse cross-hatched rustic jute burlap for St. Nick's stuffed gift sack."""
+    n1 = fbm_tileable(size, 1401, 5, 6)
+    n2 = fbm_tileable(size, 1402, 4, 24)
+    y, x = np.mgrid[0:size, 0:size]
+    warp = 0.5 + 0.5 * np.sin(x * 0.85 + n2 * 1.5)
+    weft = 0.5 + 0.5 * np.sin(y * 0.85 + n1 * 1.5)
+    grid = 0.52 * warp + 0.48 * weft
+    v = 0.42 + 0.18 * grid + 0.14 * n1 - 0.08 * (1.0 - np.maximum(warp, weft))
+    return make_rgb(v * 1.12, v * 0.94, v * 0.66)
+
+
+def synth_bavarian_stone(size=512):
+    """Weathered alpine dark stone masonry with snow-frosted crevices (North Pole Workshop)."""
+    n1 = fbm_tileable(size, 1501, 5, 6)
+    n2 = fbm_tileable(size, 1502, 4, 18)
+    y, x = np.mgrid[0:size, 0:size]
+    rows = 7
+    row_h = size / rows
+    r_idx = np.floor(y / row_h).astype(int)
+    cols = 4
+    col_w = size / cols
+    x_s = (x + (r_idx % 2) * (col_w * 0.5) + n1 * 18.0) % size
+    ly = (y % row_h) / row_h
+    lx = (x_s % col_w) / col_w
+    mortar = ((ly < 0.08) | (lx < 0.06)).astype(np.float32)
+    b_var = ((r_idx * 19 + np.floor(x_s / col_w).astype(int) * 37) % 17) / 17.0
+    stone = 0.20 + 0.15 * n1 + 0.09 * b_var + 0.05 * n2
+    frost = mortar * np.clip((n2 - 0.35) * 2.2, 0, 1) * 0.32
+    r = stone * 0.92 * (1.0 - mortar * 0.48) + frost * 0.85
+    g = stone * 0.90 * (1.0 - mortar * 0.48) + frost * 0.92
+    b = stone * 0.95 * (1.0 - mortar * 0.48) + frost * 1.05
+    return make_rgb(r, g, b)
+
+
+def synth_flagstone_moss(size=512):
+    """Sunlit weathered Irish cobblestone flagstones with bright emerald moss seams (Plate 3)."""
+    n1 = fbm_tileable(size, 1601, 5, 5)
+    n_moss = fbm_tileable(size, 1602, 4, 10)
+    y, x = np.mgrid[0:size, 0:size]
+    rows = 6
+    cols = 5
+    rh = size / rows
+    cw = size / cols
+    r_idx = np.floor(y / rh).astype(int)
+    x_s = (x + (r_idx % 2) * (cw * 0.48) + (n1 - 0.5) * 14.0) % size
+    ly = (y % rh) / rh
+    lx = (x_s % cw) / cw
+    seam = ((ly < 0.075) | (lx < 0.065)).astype(np.float32)
+    b_var = ((r_idx * 29 + np.floor(x_s / cw).astype(int) * 43) % 19) / 19.0
+    moss = seam * np.clip((n_moss - 0.28) * 2.5, 0.0, 1.0)
+    stone = 0.44 + 0.15 * n1 + 0.10 * b_var
+    r = stone * 1.02 * (1.0 - seam * 0.45) * (1.0 - moss) + moss * 0.24
+    g = stone * 0.99 * (1.0 - seam * 0.45) * (1.0 - moss) + moss * 0.56
+    b = stone * 0.88 * (1.0 - seam * 0.45) * (1.0 - moss) + moss * 0.18
+    return make_rgb(r, g, b)
+
+
+def synth_bunny_fur(size=512):
+    """Soft directional warm tawny-caramel Pixar rabbit fur."""
+    n1 = fbm_tileable(size, 1701, 5, 8)
+    n2 = fbm_tileable(size, 1702, 5, 28)
+    y, x = np.mgrid[0:size, 0:size]
+    strand = 0.5 + 0.5 * np.sin(x * 0.65 + n1 * 10.0)
+    v = 0.62 + 0.16 * strand + 0.10 * n2
+    return make_rgb(v * 1.02, v * 0.78, v * 0.54)
+
+
+def synth_ginger_beard(size=512):
+    """Rich fiery copper-auburn hair/beard strands for Finnegan."""
+    n1 = fbm_tileable(size, 1801, 5, 8)
+    n2 = fbm_tileable(size, 1802, 5, 24)
+    y, x = np.mgrid[0:size, 0:size]
+    strand = 0.5 + 0.5 * np.sin(x * 0.75 + n1 * 9.0)
+    v = 0.58 + 0.22 * strand + 0.10 * n2
+    return make_rgb(v * 1.08, v * 0.45, v * 0.12)
+
+
 SPECS = [
     ("slate_roof", synth_slate_roof, 0.64, 0.08, 2.8, True),
     ("timber_planks", synth_timber_planks, 0.72, 0.04, 2.6, True),
@@ -257,12 +345,22 @@ SPECS = [
     ("saddle_leather", synth_leather, 0.66, 0.05, 2.4, True),
     ("rose_gold", synth_rose_gold, 0.26, 0.86, 1.7, True),
     ("easter_egg_paint", synth_easter_egg_paint, 0.24, 0.22, 1.6, True),
+    ("burlap_weave", synth_burlap_weave, 0.92, 0.0, 2.6, True),
+    ("bavarian_stone", synth_bavarian_stone, 0.78, 0.04, 2.8, True),
+    ("flagstone_moss", synth_flagstone_moss, 0.66, 0.05, 2.6, True),
+    ("bunny_fur", synth_bunny_fur, 0.88, 0.0, 2.2, True),
+    ("ginger_beard", synth_ginger_beard, 0.78, 0.0, 2.4, True),
 ]
 
 
 def main():
     TMP_DIR.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    char_tex = {
+        "velvet_crimson", "emerald_tweed", "quilted_spring", "brushed_brass",
+        "snow_fur", "peppermint", "saddle_leather", "rose_gold", "easter_egg_paint",
+        "burlap_weave", "bunny_fur", "ginger_beard",
+    }
     for name, fn, rough, metal, nstr, seamless in SPECS:
         raw_path = TMP_DIR / f"{name}.png"
         Image.fromarray(fn(512), mode="RGB").save(raw_path, optimize=True)
@@ -271,7 +369,7 @@ def main():
             str(BAKE_SCRIPT),
             str(raw_path),
             str(OUT_DIR / name),
-            "--size", "256" if name in ("velvet_crimson", "emerald_tweed", "quilted_spring", "brushed_brass", "snow_fur", "peppermint", "saddle_leather", "rose_gold", "easter_egg_paint") else "512",
+            "--size", "256" if name in char_tex else "512",
             "--base-roughness", str(rough),
             "--metallic", str(metal),
             "--normal-strength", str(nstr),

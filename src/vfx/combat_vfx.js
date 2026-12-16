@@ -56,25 +56,76 @@ export class CombatVFXDirector {
       });
     }
 
-    // 2. Pre-allocated Daytime-Safe Saturated Impact Starburst Pop Pool (NormalBlending core!)
+    // 2. Pre-allocated Luminous Multi-Ray Radial Impact Flare Pool (Replaces flat paper star polygon!)
     this.impactPops = [];
     this.popCursor = 0;
-    const starShape = this._createStarShape(8, 1.0, 0.36);
-    const starGeo = new THREE.ShapeGeometry(starShape);
+    const flareTex = typeof document !== 'undefined' ? this._createImpactFlareTexture(256) : null;
+    const flareGeo = new THREE.PlaneGeometry(2.3, 2.3);
     for (let i = 0; i < 18; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xf59e0b,
+        color: 0xffd166,
+        map: flareTex,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const mesh = new THREE.Mesh(flareGeo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this.impactPops.push({ mesh, age: 0, dur: 0.18, maxScale: 1.4, spin: 4.0, active: false });
+    }
+
+    // 2B. Pre-allocated 2.5D Vertical XY Sweeping Plasma/Frost Slash Arc Pool (Matches Plate 1 LEFT!)
+    this.slashArcs = [];
+    this.slashArcCursor = 0;
+    const arcTex = typeof document !== 'undefined' ? this._createPlasmaSlashTexture(256) : null;
+    const arcGeo = new THREE.PlaneGeometry(2.6, 2.6);
+    for (let i = 0; i < 18; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xe11d48,
+        map: arcTex,
         transparent: true,
         opacity: 0.0,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.NormalBlending,
       });
-      const mesh = new THREE.Mesh(starGeo, mat);
+      const mesh = new THREE.Mesh(arcGeo, mat);
       mesh.visible = false;
       scene.add(mesh);
-      this.impactPops.push({ mesh, age: 0, dur: 0.18, maxScale: 1.4, spin: 4.0, active: false });
+      // Secondary luminous rim glow layer
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        map: arcTex,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const glowMesh = new THREE.Mesh(arcGeo, glowMat);
+      glowMesh.position.z = 0.03;
+      mesh.add(glowMesh);
+      this.slashArcs.push({ mesh, glowMesh, age: 0, dur: 0.22, radius: 1.8, facing: 1, active: false });
     }
+
+    // 2C. Signature Elemental Rainbow-Clover Swirl Ribbon (Finnegan & Plate 5 Roster VFX!)
+    const rainbowTex = typeof document !== 'undefined' ? this._createRainbowSwirlTexture(256) : null;
+    this.rainbowArcMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 1.65),
+      new THREE.MeshBasicMaterial({
+        map: rainbowTex,
+        transparent: true,
+        opacity: 0.80,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.rainbowArcMesh.visible = false;
+    scene.add(this.rainbowArcMesh);
 
     // 3. Pre-allocated Launch Smoke Puff Pool (NormalBlending soft discs for hitstun/tumble trails!)
     this.smokePuffs = [];
@@ -98,19 +149,183 @@ export class CombatVFXDirector {
     this._tumbleSmokeTimers = new Float32Array(MAX_PLAYERS);
   }
 
-  _createStarShape(points = 8, outerR = 1.0, innerR = 0.38) {
-    const shape = new THREE.Shape();
-    const total = points * 2;
-    for (let i = 0; i < total; i++) {
-      const r = i % 2 === 0 ? outerR : innerR;
-      const a = (i / total) * Math.PI * 2;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
-      if (i === 0) shape.moveTo(x, y);
-      else shape.lineTo(x, y);
+  _createImpactFlareTexture(size = 256) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const c = size * 0.5;
+    ctx.clearRect(0, 0, size, size);
+
+    // Soft outer halo glow
+    const halo = ctx.createRadialGradient(c, c, 2, c, c, c * 0.92);
+    halo.addColorStop(0.0, 'rgba(255,255,245,1.0)');
+    halo.addColorStop(0.18, 'rgba(255,230,150,0.92)');
+    halo.addColorStop(0.45, 'rgba(255,165,45,0.36)');
+    halo.addColorStop(1.0, 'rgba(255,120,20,0.0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, size, size);
+
+    // 12 sleek feathered needle rays
+    ctx.save();
+    ctx.translate(c, c);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const len = i % 2 === 0 ? c * 0.94 : c * 0.58;
+      const wid = i % 2 === 0 ? size * 0.045 : size * 0.025;
+      ctx.save();
+      ctx.rotate(ang);
+      const rg = ctx.createLinearGradient(0, 0, len, 0);
+      rg.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(0.55, 'rgba(255,220,120,0.55)');
+      rg.addColorStop(1.0, 'rgba(255,180,60,0.0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(0, -wid);
+      ctx.lineTo(len, 0);
+      ctx.lineTo(0, wid);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
-    shape.closePath();
-    return shape;
+    ctx.restore();
+
+    // Subtle crisp shock ring
+    ctx.strokeStyle = 'rgba(255,245,200,0.52)';
+    ctx.lineWidth = size * 0.024;
+    ctx.beginPath();
+    ctx.arc(c, c, c * 0.56, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createPlasmaSlashTexture(size = 256) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const c = size * 0.5;
+    ctx.clearRect(0, 0, size, size);
+
+    // Painted curved Nintendo Smash-style tapered crescent swoosh (rich saturated outer edge + glowing inner plasma!)
+    const steps = 44;
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const a0 = -Math.PI * 0.64 + t0 * Math.PI * 1.28;
+      const a1 = -Math.PI * 0.64 + t1 * Math.PI * 1.28;
+      const env = Math.sin(t0 * Math.PI) * (0.42 + 0.68 * t0);
+      const rOuter = c * 0.92;
+      const rInner = rOuter - c * 0.36 * env;
+      const alpha = Math.pow(Math.sin(t0 * Math.PI), 0.65) * (0.35 + 0.65 * t0);
+
+      const grad = ctx.createRadialGradient(c, c, Math.max(2, rInner), c, c, rOuter);
+      grad.addColorStop(0.0, `rgba(255,255,255,0.0)`);
+      grad.addColorStop(0.32, `rgba(255,255,255,${(alpha * 0.92).toFixed(3)})`);
+      grad.addColorStop(0.78, `rgba(255,255,255,${Math.min(1, alpha * 1.1).toFixed(3)})`);
+      grad.addColorStop(1.0, `rgba(255,255,255,0.0)`);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(c, c, rOuter, a0, a1 + 0.025, false);
+      ctx.arc(c, c, Math.max(2, rInner), a1 + 0.025, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createRainbowSwirlTexture(size = 256) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    const colors = [
+      'rgba(16, 185, 129, 0.88)',
+      'rgba(52, 211, 153, 0.82)',
+      'rgba(250, 204, 21, 0.88)',
+      'rgba(56, 189, 248, 0.72)',
+    ];
+    for (let b = 0; b < colors.length; b++) {
+      ctx.save();
+      ctx.strokeStyle = colors[b];
+      ctx.lineWidth = size * (0.036 - b * 0.005);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = colors[b];
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      const yOff = b * 6 - 8;
+      ctx.moveTo(size * 0.14, size * 0.78 + yOff);
+      ctx.bezierCurveTo(size * 0.34, size * 0.92 + yOff, size * 0.70, size * 0.68 + yOff, size * 0.84, size * 0.24 + yOff);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Tiny floating golden clovers / sparkles along curve
+    for (let s = 0; s < 14; s++) {
+      const u = s / 13;
+      const sx = size * (0.18 + u * 0.66) + Math.sin(s * 3.1) * 14;
+      const sy = size * (0.80 - u * 0.56) + Math.cos(s * 2.4) * 16;
+      const r = 3.5 + (s % 3) * 2.0;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 2.2);
+      g.addColorStop(0.0, 'rgba(255,250,210,1.0)');
+      g.addColorStop(0.5, s % 2 === 0 ? 'rgba(250,204,21,0.85)' : 'rgba(52,211,153,0.85)');
+      g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  spawnRosterSignatureVfx({ bunnyPos, lepPos, cupidBowPos }) {
+    // 1. Finnegan's crisp emerald-gold rainbow swirl & golden coin sparkles (keeps striped socks clear!)
+    if (lepPos && this.rainbowArcMesh) {
+      this.rainbowArcMesh.position.set(lepPos.x + 0.18, lepPos.y + 0.72, 0.24);
+      this.rainbowArcMesh.visible = true;
+      this.pool.spawnBurst({ x: lepPos.x + 0.30, y: lepPos.y + 0.70, z: 0.24 }, { hex: '#FACC15', hdrBoost: 1.65, count: 20, speed: 2.6, spread: 0.85, upBias: 1.3, lifeSec: 0.55, gravity: -2.5 });
+      this.pool.spawnBurst({ x: lepPos.x - 0.34, y: lepPos.y + 0.50, z: 0.22 }, { hex: '#10B981', hdrBoost: 1.55, count: 16, speed: 2.2, spread: 0.78, upBias: 1.1, lifeSec: 0.55, gravity: -2.0 });
+    }
+    // 2. Hopper's crisp pastel spring confetti & cyan wind sparkle beneath leaping boots!
+    if (bunnyPos) {
+      for (const [hex, cnt] of [['#38BDF8', 18], ['#F59E0B', 14], ['#F472B6', 12], ['#34D399', 12]]) {
+        this.pool.spawnBurst({ x: bunnyPos.x, y: bunnyPos.y + 0.14, z: 0.20 }, { hex, hdrBoost: 1.55, count: cnt, speed: 3.0, spread: 0.95, upBias: 1.1, lifeSec: 0.52, gravity: -3.5 });
+      }
+    }
+    // 3. Cupid's crisp rose-pink celestial arrow-tip sparkle & floating rose petals!
+    if (cupidBowPos) {
+      this._spawnImpactStar(cupidBowPos, { hex: '#FB7185', maxScale: 0.24, durationSec: 0.45, spin: 0.4 });
+      this.pool.spawnBurst(cupidBowPos, { hex: '#FB7185', hdrBoost: 1.55, count: 16, speed: 2.0, spread: 0.65, upBias: 0.5, lifeSec: 0.52, gravity: -2.0 });
+      this.pool.spawnBurst({ x: cupidBowPos.x - 0.16, y: cupidBowPos.y + 0.18, z: 0.18 }, { hex: '#F43F5E', hdrBoost: 1.4, count: 12, speed: 1.8, spread: 0.78, upBias: 0.7, lifeSec: 0.52, gravity: -1.8 });
+    }
+  }
+
+  _spawnSlashArc(origin, { facing = 1, radius = 1.9, durationSec = 0.22, hex = '#E11D48', secondaryHex = '#7DD3FC', rollBias = 0.0 } = {}) {
+    const slot = this.slashArcs[this.slashArcCursor];
+    this.slashArcCursor = (this.slashArcCursor + 1) % this.slashArcs.length;
+    slot.active = true;
+    slot.age = 0;
+    slot.dur = Math.max(0.10, durationSec);
+    slot.radius = radius;
+    slot.facing = facing;
+    slot.mesh.position.set(origin.x + facing * 0.42, origin.y + 0.10, (origin.z || 0) + 0.34);
+    slot.mesh.scale.set(facing * radius * 0.86, radius * 0.86, 1.0);
+    slot.mesh.rotation.set(0, 0, rollBias);
+    slot.mesh.material.color.set(hex);
+    slot.mesh.material.opacity = 0.96;
+    slot.glowMesh.material.color.set(secondaryHex);
+    slot.glowMesh.scale.setScalar(1.06);
+    slot.glowMesh.material.opacity = 0.42;
+    slot.mesh.visible = true;
   }
 
   setFighterPalette(slot, primaryHex, secondaryHex = '#FFFFFF') {
@@ -142,6 +357,8 @@ export class CombatVFXDirector {
     for (const sw of this.swingStates) { sw.active = false; }
     for (const rb of this.ribbons) { rb.mesh.visible = false; rb.edgeMesh.visible = false; }
     for (const p of this.impactPops) { p.active = false; p.mesh.visible = false; }
+    for (const sa of this.slashArcs) { sa.active = false; sa.mesh.visible = false; }
+    if (this.rainbowArcMesh) this.rainbowArcMesh.visible = false;
     for (const sm of this.smokePuffs) { sm.active = false; sm.mesh.visible = false; }
   }
 
@@ -212,17 +429,15 @@ export class CombatVFXDirector {
           const radius = evt.slashRadius || 1.95;
           const origin = evt.originPos || pos;
 
-          // Tapered NormalBlending crescent tilted into the 2.5D XY view plane
-          this.pool.spawnSlashCrescent(
-            { x: origin.x + facing * 0.45, y: origin.y + 0.1, z: 0.28 },
-            {
-              yawRad: facing > 0 ? -0.35 : Math.PI + 0.35,
-              pitchTiltRad: Math.PI * 0.44,
-              radius,
-              durationSec: 0.22,
-              hex,
-            }
-          );
+          // Crisp painted 2.5D XY fighting-plane plasma/frost crescent arc (Matches Plate 1 LEFT!)
+          this._spawnSlashArc(origin, {
+            facing,
+            radius,
+            durationSec: 0.22,
+            hex,
+            secondaryHex: evt.secondaryHex || '#7DD3FC',
+            rollBias: evt.meteor ? -0.45 : 0.12,
+          });
 
           // Activate weapon SlashRibbonTrail arc sweep for this fighter slot
           if (evt.slot !== undefined && this.swingStates[evt.slot]) {
@@ -598,19 +813,37 @@ export class CombatVFXDirector {
       }
     }
 
-    // 3. Animate daytime-safe impact starburst pops
+    // 3. Animate luminous multi-ray impact flares
     for (let i = 0; i < this.impactPops.length; i++) {
       const p = this.impactPops[i];
       if (!p.active) continue;
       p.age += safeDt;
       const t = Math.min(1.0, p.age / p.dur);
       const easeOut = 1.0 - Math.pow(1.0 - t, 3);
-      p.mesh.scale.setScalar(p.maxScale * (0.35 + 0.65 * easeOut));
-      p.mesh.rotation.z += p.spin * safeDt;
-      p.mesh.material.opacity = (1.0 - t * t) * 0.95;
+      p.mesh.scale.setScalar(p.maxScale * (0.42 + 0.72 * easeOut));
+      p.mesh.rotation.z += p.spin * safeDt * 0.45;
+      p.mesh.material.opacity = (1.0 - t * t) * 0.92;
       if (t >= 1.0) {
         p.active = false;
         p.mesh.visible = false;
+      }
+    }
+
+    // 3B. Animate 2.5D plasma/frost slash crescent arcs
+    for (let i = 0; i < this.slashArcs.length; i++) {
+      const sa = this.slashArcs[i];
+      if (!sa.active) continue;
+      sa.age += safeDt;
+      const t = Math.min(1.0, sa.age / sa.dur);
+      const grow = 0.82 + 0.30 * (1.0 - Math.pow(1.0 - t, 2));
+      sa.mesh.scale.set(sa.facing * sa.radius * grow, sa.radius * grow, 1.0);
+      sa.mesh.rotation.z += sa.facing * -1.4 * safeDt;
+      const fade = 1.0 - t * t;
+      sa.mesh.material.opacity = fade * 0.86;
+      sa.glowMesh.material.opacity = fade * 0.68;
+      if (t >= 1.0) {
+        sa.active = false;
+        sa.mesh.visible = false;
       }
     }
 

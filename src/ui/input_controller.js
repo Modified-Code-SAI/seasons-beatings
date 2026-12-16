@@ -47,6 +47,7 @@ export class InputController {
   constructor() {
     this.downCodes = new Set();
     this.justPressed = new Set();
+    this.touchBits = 0;
     this.tapJumpEnabled = true;
     this.local2PMode = false;
     this.gamepadAssignments = new Map(); // slot -> gamepad index
@@ -69,6 +70,7 @@ export class InputController {
     this._onBlur = () => {
       this.downCodes.clear();
       this.justPressed.clear();
+      this.touchBits = 0;
     };
 
     if (typeof window !== 'undefined') {
@@ -84,6 +86,15 @@ export class InputController {
 
   setTapJump(enabled) {
     this.tapJumpEnabled = Boolean(enabled);
+  }
+
+  setTouchBit(bit, active) {
+    if (active) this.touchBits |= bit;
+    else this.touchBits &= ~bit;
+  }
+
+  clearTouchBits() {
+    this.touchBits = 0;
   }
 
   _anyDown(codes) {
@@ -169,6 +180,7 @@ export class InputController {
     if (slotIdx === 0) {
       bits |= this._sampleKeyboard(P1_KEYS, this.local2PMode ? null : SOLO_EXTRA_KEYS);
       bits |= this._sampleGamepad(0);
+      bits |= this.touchBits;
     } else if (slotIdx === 1 && this.local2PMode) {
       bits |= this._sampleKeyboard(P2_KEYS, null);
       bits |= this._sampleGamepad(1);

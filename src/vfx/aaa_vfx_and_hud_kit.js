@@ -62,11 +62,11 @@ export class AAAVFXPool {
     pGeo.setAttribute('color', new THREE.BufferAttribute(this.pCol, 3));
 
     const pMat = new THREE.PointsMaterial({
-      size: 0.34,
+      size: 0.16,
       map: this.softTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.92,
       depthWrite: false, // Mandatory: prevents black-square occlusion cards!
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true,
@@ -75,14 +75,31 @@ export class AAAVFXPool {
     this.points.frustumCulled = false;
     scene.add(this.points);
 
-    // 2. Ring-buffered Shockwave Pool
+    // 2. Ring-buffered Feathered Magical Aura Shockwave Pool (Zero solid hard-edged CD discs!)
     this.rings = [];
     this.ringCursor = 0;
-    const ringGeo = new THREE.RingGeometry(0.62, 1.0, 48);
+    const ringTex = typeof document !== 'undefined' ? (() => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 34, 64, 64, 62);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+      g.addColorStop(0.58, 'rgba(255,255,255,0.0)');
+      g.addColorStop(0.80, 'rgba(255,255,255,0.85)');
+      g.addColorStop(0.92, 'rgba(255,255,255,0.32)');
+      g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })() : null;
+    const ringGeo = new THREE.PlaneGeometry(2.0, 2.0);
     ringGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < maxRings; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
+        map: ringTex,
         transparent: true,
         opacity: 0.0,
         side: THREE.DoubleSide,
@@ -205,8 +222,8 @@ export class AAAVFXPool {
     slot.maxR = maxRadius;
     slot.mesh.position.set(origin.x, origin.y + yOffset, origin.z);
     slot.mesh.scale.setScalar(0.2);
-    slot.mesh.material.color.set(hex).multiplyScalar(2.4);
-    slot.mesh.material.opacity = 0.9;
+    slot.mesh.material.color.set(hex).multiplyScalar(1.35);
+    slot.mesh.material.opacity = 0.72;
     slot.mesh.visible = true;
   }
 
