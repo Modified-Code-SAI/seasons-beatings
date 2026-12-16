@@ -588,9 +588,6 @@ export class HolidayAudioStudio {
         case 'hazard_hit':
           this.playSmashHit(pos, { damage: 15, isKillBlow: false, fighterId: 'santa' });
           break;
-        case 'ultimate_start':
-          this.playUltimateFanfare(pos, evt.fighterId);
-          break;
         case 'kill_zoom':
           this.playKillZoom(pos);
           break;
@@ -604,32 +601,6 @@ export class HolidayAudioStudio {
           break;
       }
     }
-  }
-
-  playUltimateFanfare(pos = null, fighterId = 'santa') {
-    this._recordCue('ultimate_start');
-    if (!this._isReady()) return;
-    const ctx = this.studio.ctx;
-    const now = ctx.currentTime;
-    const out = this._outNode(pos);
-    this.studio._duckBackground(0.45);
-    // Heroic rising holiday power triad + sub punch
-    const notes = fighterId === 'cupid' ? [523.25, 659.25, 783.99, 1046.5] : [392.0, 493.88, 587.33, 783.99];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i === 0 ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.045);
-      gain.gain.setValueAtTime(0.001, now + i * 0.045);
-      gain.gain.linearRampToValueAtTime(0.26, now + i * 0.045 + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.42);
-      osc.connect(gain);
-      gain.connect(out);
-      osc.start(now + i * 0.045);
-      osc.stop(now + i * 0.045 + 0.45);
-    });
-    if (fighterId === 'santa') this._synthSleighBells(out, now, 0.34);
-    else if (fighterId === 'cupid') this._synthHarpPluck(out, now, 1046.5, 0.28);
   }
 
   getTelemetry() {

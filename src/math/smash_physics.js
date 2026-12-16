@@ -288,7 +288,6 @@ export function computeStateChecksum(state) {
       h = fnvMixStr(h, f.onPlatformId);
       h = fnvMixInt(h, f.dropThroughFrames | 0);
       h = fnvMixFloat(h, f.percent);
-      h = fnvMixFloat(h, f.ultimateMeter || 0);
       h = fnvMixInt(h, f.stocks | 0);
       h = fnvMixInt(h, f.eliminated ? 1 : 0);
       h = fnvMixInt(h, f.kos | 0);

@@ -56,9 +56,8 @@ function createFighterState(cfg, slot, spawn, stocks) {
     onPlatformId: null,
     dropThroughFrames: 0,
 
-    // Damage, Ultimate Meter & Stocks
+    // Damage & Stocks
     percent: 0,
-    ultimateMeter: 0,
     stocks,
     eliminated: false,
     kos: 0,
@@ -275,14 +274,14 @@ function startMove(state, f, moveKey, emit) {
   });
 }
 
-function spawnProjectile(state, owner, move, emit, speedScaleX = 1.0, extraVy = 0.0, extraX = 0.0) {
+function spawnProjectile(state, owner, move, emit) {
   const def = FIGHTERS[owner.fighterId];
   const type = move.projectile;
   const id = state.nextProjectileId++;
 
-  const speedX = (move.projSpeedX || 11.0) * speedScaleX * owner.facing;
-  const speedY = (move.projSpeedY !== undefined ? move.projSpeedY : 2.5) + extraVy;
-  const spawnX = owner.x + owner.facing * (def.radius + 0.45 + extraX);
+  const speedX = (move.projSpeedX || 11.0) * owner.facing;
+  const speedY = move.projSpeedY !== undefined ? move.projSpeedY : 2.5;
+  const spawnX = owner.x + owner.facing * (def.radius + 0.45);
   const spawnY = type === 'pot_anvil' ? owner.y + 0.55 : owner.y + def.height * 0.58;
 
   const projProfiles = {
@@ -375,7 +374,6 @@ function applyHitToVictim(state, {
       victim.stateFrame = 0;
       victim.clip = 'Idle';
       victim.parryWindowFrames = 0;
-      victim.ultimateMeter = Math.min(100, +((victim.ultimateMeter || 0) + 18).toFixed(2));
       victim.invulnFrames = Math.max(victim.invulnFrames, 14);
       victim.shieldStunFrames = 0;
 
@@ -457,12 +455,8 @@ function applyHitToVictim(state, {
   });
 
   victim.percent = Math.min(999, +(victim.percent + effDamage).toFixed(2));
-  victim.ultimateMeter = Math.min(100, +((victim.ultimateMeter || 0) + effDamage * 1.45).toFixed(2));
   if (attacker) {
     attacker.damageDealt = +(attacker.damageDealt + effDamage).toFixed(2);
-    if (attacker.moveKey !== 'ultimate') {
-      attacker.ultimateMeter = Math.min(100, +((attacker.ultimateMeter || 0) + effDamage * 1.15).toFixed(2));
-    }
     victim.lastHitBy = attacker.slot;
     victim.lastHitTimer = 360;
   }
@@ -594,11 +588,7 @@ function applyHitToVictim(state, {
 }
 
 function updateInputBuffer(f, input, pressed) {
-  if (pressed & INPUT_BITS.ULTIMATE) {
-    f.bufferedAction = 'ultimate';
-    f.bufferedBits = input;
-    f.bufferedFrames = PHYSICS.INPUT_BUFFER_FRAMES;
-  } else if (pressed & INPUT_BITS.SPECIAL) {
+  if (pressed & INPUT_BITS.SPECIAL) {
     f.bufferedAction = 'special';
     f.bufferedBits = input;
     f.bufferedFrames = PHYSICS.INPUT_BUFFER_FRAMES;
@@ -1327,22 +1317,7 @@ export function stepSimulation(state, inputsBySlot = {}, eventSink = null) {
         f.shieldStunFrames -= 1;
       } else {
         // Shield-grab or jump out of shield!
-        if ((pressed & INPUT_BITS.ULTIMATE) && (f.ultimateMeter || 0) >= 100 && def.moves.ultimate) {
-          f.ultimateMeter = 0;
-          f.invulnFrames = Math.max(f.invulnFrames, 32);
-          state.hitstopFrames = Math.max(state.hitstopFrames, 6);
-          if (input & INPUT_BITS.RIGHT) f.facing = 1;
-          else if (input & INPUT_BITS.LEFT) f.facing = -1;
-          emit({
-            type: 'ultimate_start',
-            slot: f.slot,
-            fighterId: f.fighterId,
-            name: def.ultimateName || def.moves.ultimate.name,
-            pos: { x: f.x, y: f.y + 1.15, z: 0 },
-            vfxHex: def.moves.ultimate.vfxHex || def.vfxPrimaryHex,
-          });
-          startMove(state, f, 'ultimate', emit);
-        } else if (pressed & INPUT_BITS.GRAB) {
+        if (pressed & INPUT_BITS.GRAB) {
           f.state = 'grab';
           f.stateFrame = 0;
           f.clip = 'Attack_Jab';
@@ -1503,15 +1478,7 @@ export function stepSimulation(state, inputsBySlot = {}, eventSink = null) {
           });
 
           if (move.projectile) {
-            const count = Math.max(1, move.multiProjectiles | 0);
-            if (count <= 1) {
-              spawnProjectile(state, f, move, emit);
-            } else {
-              for (let pi = 0; pi < count; pi++) {
-                const spread = pi - (count - 1) * 0.5;
-                spawnProjectile(state, f, move, emit, 1.0 + spread * 0.10, spread * 1.65, Math.abs(spread) * 0.14);
-              }
-            }
+            spawnProjectile(state, f, move, emit);
           }
           if (move.recoveryVy) {
             const steerX = (input & INPUT_BITS.RIGHT ? 1 : 0) - (input & INPUT_BITS.LEFT ? 1 : 0);
@@ -1757,21 +1724,6 @@ export function stepSimulation(state, inputsBySlot = {}, eventSink = null) {
                 vfxHex: def.vfxPrimaryHex,
               });
             }
-          } else if (action === 'ultimate' && (f.ultimateMeter || 0) >= 100 && def.moves.ultimate) {
-            f.ultimateMeter = 0;
-            f.invulnFrames = Math.max(f.invulnFrames, 32);
-            state.hitstopFrames = Math.max(state.hitstopFrames, 6);
-            if (bits & INPUT_BITS.RIGHT) f.facing = 1;
-            else if (bits & INPUT_BITS.LEFT) f.facing = -1;
-            emit({
-              type: 'ultimate_start',
-              slot: f.slot,
-              fighterId: f.fighterId,
-              name: def.ultimateName || def.moves.ultimate.name,
-              pos: { x: f.x, y: f.y + 1.15, z: 0 },
-              vfxHex: def.moves.ultimate.vfxHex || def.vfxPrimaryHex,
-            });
-            startMove(state, f, 'ultimate', emit);
           } else if (action === 'grab' && f.grounded) {
             f.state = 'grab';
             f.stateFrame = 0;
@@ -2109,7 +2061,6 @@ export function computeBotInput(state, slotIdx) {
   const prevSpec = Boolean(f.prevInputBits & INPUT_BITS.SPECIAL);
   const prevSmash = Boolean(f.prevInputBits & INPUT_BITS.SMASH);
   const prevGrab = Boolean(f.prevInputBits & INPUT_BITS.GRAB);
-  const prevUlt = Boolean(f.prevInputBits & INPUT_BITS.ULTIMATE);
 
   // 1. Survival DI while in hitstun (bend inward toward stage center!)
   if (f.state === 'hitstun') {
@@ -2225,12 +2176,7 @@ export function computeBotInput(state, slotIdx) {
     }
   }
 
-  // 8. Holiday Ultimate unleash when meter hits 100% and opponent is in sight!
-  if ((f.ultimateMeter || 0) >= 100 && absDx < 6.8 && Math.abs(dy) < 3.2 && !prevUlt) {
-    return towardBit | INPUT_BITS.ULTIMATE;
-  }
-
-  // 8B. Close-Range Combat & Balanced 4-Way Kill Confirms (Side, Top, and Meteor Bottom!)
+  // 8. Close-Range Combat & Balanced 4-Way Kill Confirms (Side, Top, and Meteor Bottom!)
   if (absDx < 2.25 && Math.abs(dy) < 2.2) {
     // Punish shielding opponent with Grab!
     if (f.grounded && target.state === 'shield' && absDx < 1.5 && !prevGrab) {
@@ -2366,7 +2312,6 @@ const AUDIO_EVENT_TYPES = new Set([
   'projectile_spawn',
   'projectile_hit',
   'hazard_hit',
-  'ultimate_start',
   'ko',
   'kill_zoom',
   'victory',
